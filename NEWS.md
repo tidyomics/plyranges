@@ -14,7 +14,7 @@
   only, they order tiles/windows on negative strand ranges from right to
   left, matching the direction of transcription, e.g.
   `tile_ranges_directed(gr, width = 2)`
-* [Stephen Pederson](https://github.com/smped) fixed `mutate()` so that
+* [Stevie Pederson](https://github.com/smped) fixed `mutate()` so that
   column names are kept exactly as given when new columns are added (#126)
 * added tests for non-standard evaluation with metadata columns that share
   a name with a function (e.g. `gc`), after upstream changes in S4Vectors
