@@ -1,3 +1,27 @@
+# plyranges 1.35.1
+
+* [Chen-Yang Su](https://github.com/chenyangsu) fixed `slice_sample()`,
+  `slice_min()` and `slice_max()` (#133): `weight_by` and `order_by` are now
+  evaluated against the ranges, so they accept core columns such as `width`
+  or `start` and expressions such as `width * gc`, as well as `Rle` metadata
+  columns. This applies to grouped ranges too.
+* fixed the *fluentGenomics* workflow link in the README (#132)
+
+# plyranges 1.34.0
+
+* added `tile_ranges_directed()` and `slide_ranges_directed()`, strand-aware
+  versions of `tile_ranges()` and `slide_ranges()` (#112, #127). For `GRanges`
+  only, they order tiles/windows on negative strand ranges from right to
+  left, matching the direction of transcription, e.g.
+  `tile_ranges_directed(gr, width = 2)`
+* [Stephen Pederson](https://github.com/smped) fixed `mutate()` so that
+  column names are kept exactly as given when new columns are added (#126)
+* added tests for non-standard evaluation with metadata columns that share
+  a name with a function (e.g. `gc`), after upstream changes in S4Vectors
+* added a note to the README and the introduction vignette about
+  `between()`, `n()` and `n_distinct()`, which behave differently from the
+  `dplyr` versions, and how to call the `dplyr` versions explicitly
+
 # plyranges 1.32.0 
 
 * added new functionality for `slice_*`, as in dplyr,
