@@ -29,7 +29,7 @@
   `GRanges` only, they order tiles/windows on negative strand ranges
   from right to left, matching the direction of transcription, e.g.
   `tile_ranges_directed(gr, width = 2)`
-- [Stephen Pederson](https://github.com/smped) fixed
+- [Stevie Pederson](https://github.com/smped) fixed
   [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) so
   that column names are kept exactly as given when new columns are added
   ([\#126](https://github.com/tidyomics/plyranges/issues/126))
