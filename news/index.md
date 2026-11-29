@@ -1,5 +1,48 @@
 # Changelog
 
+## plyranges 1.35.1
+
+- [Chen-Yang Su](https://github.com/chenyangsu) fixed
+  [`slice_sample()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html) and
+  [`slice_max()`](https://dplyr.tidyverse.org/reference/slice.html)
+  ([\#133](https://github.com/tidyomics/plyranges/issues/133)):
+  `weight_by` and `order_by` are now evaluated against the ranges, so
+  they accept core columns such as `width` or `start` and expressions
+  such as `width * gc`, as well as `Rle` metadata columns. This applies
+  to grouped ranges too.
+- fixed the *fluentGenomics* workflow link in the README
+  ([\#132](https://github.com/tidyomics/plyranges/issues/132))
+
+## plyranges 1.34.0
+
+- added
+  [`tile_ranges_directed()`](https://tidyomics.github.io/plyranges/reference/ranges-tile.md)
+  and
+  [`slide_ranges_directed()`](https://tidyomics.github.io/plyranges/reference/ranges-tile.md),
+  strand-aware versions of
+  [`tile_ranges()`](https://tidyomics.github.io/plyranges/reference/ranges-tile.md)
+  and
+  [`slide_ranges()`](https://tidyomics.github.io/plyranges/reference/ranges-tile.md)
+  ([\#112](https://github.com/tidyomics/plyranges/issues/112),
+  [\#127](https://github.com/tidyomics/plyranges/issues/127)). For
+  `GRanges` only, they order tiles/windows on negative strand ranges
+  from right to left, matching the direction of transcription, e.g.
+  `tile_ranges_directed(gr, width = 2)`
+- [Stephen Pederson](https://github.com/smped) fixed
+  [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) so
+  that column names are kept exactly as given when new columns are added
+  ([\#126](https://github.com/tidyomics/plyranges/issues/126))
+- added tests for non-standard evaluation with metadata columns that
+  share a name with a function (e.g. `gc`), after upstream changes in
+  S4Vectors
+- added a note to the README and the introduction vignette about
+  [`between()`](https://tidyomics.github.io/plyranges/reference/element-setops.md),
+  [`n()`](https://tidyomics.github.io/plyranges/reference/n.md) and
+  [`n_distinct()`](https://tidyomics.github.io/plyranges/reference/n_distinct.md),
+  which behave differently from the `dplyr` versions, and how to call
+  the `dplyr` versions explicitly
+
 ## plyranges 1.32.0
 
 - added new functionality for `slice_*`, as in dplyr, including head,
