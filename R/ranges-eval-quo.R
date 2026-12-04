@@ -17,17 +17,23 @@ bioc_generics <- function(pkgs = c("BiocGenerics", "IRanges", "S4Vectors")) {
   fn)
 }
 
-# bind the generics to a child env, so a quosure has access to them
+# the generics of loaded namespaces do not change within a session, so
+# compute them once, on first use
+.generics_cache <- new.env(parent = emptyenv())
 
-scope_plyranges <- function(env, generics) {
-  tail <- env
-  nms <- character(0)
-  # recurse through parent environments until we get to the empty env
-  while (!identical(tail, rlang::empty_env())) {
-    env_nms <- rlang::env_names(tail)
-    nms <- unique(c(nms, intersect(names(generics), env_nms)))
-    tail <- rlang::env_parent(tail)
+cached_bioc_generics <- function() {
+  if (is.null(.generics_cache$generics)) {
+    .generics_cache$generics <- bioc_generics()
   }
+  .generics_cache$generics
+}
+
+# bind the generics to a child env, so a quosure has access to them
+scope_plyranges <- function(env, generics) {
+  # the generics that some environment from env upwards binds (exists()
+  # inherits), less those bound in the global env
+  gnames <- names(generics)
+  nms <- gnames[vapply(gnames, exists, logical(1), envir = env)]
   nms <- setdiff(nms, rlang::env_names(rlang::global_env()))
   generics <- generics[nms]
 
@@ -36,7 +42,7 @@ scope_plyranges <- function(env, generics) {
 }
 
 # Given a set of quosures bind the generics as a child environment
-quos_set_env <- function(quos, generics = bioc_generics()) {
+quos_set_env <- function(quos, generics = cached_bioc_generics()) {
   for (i in seq_along(quos)) {
     quos[[i]] <- rlang::quo_set_env(
       quos[[i]],
