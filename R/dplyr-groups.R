@@ -197,13 +197,26 @@ group_indices.Ranges <- function(.data, ...) {
 }
 
 
+# The rows of a grouped Ranges, group by group: `ord` orders the rows by
+# group index (rows keep their order within a group) and `part` partitions
+# `ord` into the groups, in increasing group index, as split() by the group
+# indices does.  A column `col` of the Ranges, grouped, is
+# relist(extractROWS(col, ord), part).  As with split(), a row with an NA
+# group index is in no group, so `ord` leaves it out.  Only the DataFrame
+# match() fallback in new_grouping() gives NA indices, for example to NaN
+# doubles grouped together with an S4 column.
+group_partition <- function(.data) {
+  gi <- as.integer(.data@group_indices)
+  ord <- order(gi, method = "radix", na.last = NA)
+  gi <- gi[ord]
+  n <- length(gi)
+  ends <- which(c(gi[-1L] != gi[-n], n > 0L))
+  list(ord = ord, part = IRanges::PartitioningByEnd(ends))
+}
+
 .group_rows <- function(.data) {
-  as(unname(S4Vectors::split(
-    seq_len(length(.data@delegate)),
-    .data@group_indices
-  )),
-  "IntegerList"
-  )
+  p <- group_partition(.data)
+  IRanges::relist(p$ord, p$part)
 }
 
 #' @method group_data GroupedGenomicRanges
