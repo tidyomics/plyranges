@@ -3,6 +3,10 @@
 * grouped `group_by()`, `filter()` and `summarise()` are faster, most of
   all with many groups. They number the groups by hashing and share one
   row partition of the groups.
+* grouped `mutate()` evaluates expressions that call only pure base
+  functions, such as `mean()` and arithmetic, without dplyr's data mask.
+  Other expressions still go through dplyr. plyranges now imports vctrs
+  and needs dplyr 1.1.0 or later.
 * `mutate()` of a grouping column now updates the groups after the call,
   as in dplyr. Before, `group_keys()` and `summarise()` used the old groups.
   This also applies to an indirect change: ranges grouped by `end` get new
