@@ -52,15 +52,13 @@ mutate_mcols_grp <- function(.data, dots) {
 }
 
 # Can grouped mutate evaluate `quo` as a closure of the columns `cols`?
-# Only when it uses no pronoun or n() and calls only pure_funs (an S4
-# generic counts as its default method).  Any other quosure needs dplyr's
-# mask: glue() and get() look names up, runif() draws random numbers.
+# Only when it uses no pronoun or n() and calls only pure_funs.  Any other
+# quosure needs dplyr's mask: glue() and get() look names up, runif() draws
+# random numbers.
 mutate_quo_is_pure <- function(quo, cols) {
   if (is.null(rlang::quo_get_expr(quo))) return(FALSE)
   if (!rlang::quo_is_symbolic(quo)) return(TRUE)
-  refs <- quo_refs(quo, c(mask_pronouns, cols))
-  !any(refs$vars %in% mask_pronouns) &&
-    refs_only(refs, pure_funs, generics = TRUE)
+  quo_is_pure(quo, c(mask_pronouns, cols), allowed = cols)
 }
 
 # Grouped mutate on the shared partition (group_partition()), computed as
