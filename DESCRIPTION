@@ -28,7 +28,7 @@ Depends:
   BiocGenerics,
   IRanges (>= 2.12.0),
   GenomicRanges (>= 1.28.4),
-  dplyr
+  dplyr (>= 1.1.0)
 Imports:
   methods,
   rlang (>= 0.2.0), 
@@ -39,7 +39,9 @@ Imports:
   Seqinfo,
   Rsamtools,
   S4Vectors (>= 0.23.10),
-  utils
+  stats,
+  utils,
+  vctrs (>= 0.5.0)
 biocViews: Infrastructure, DataRepresentation, WorkflowStep, Coverage
 BugReports: https://github.com/tidyomics/plyranges
 License: Artistic-2.0
@@ -47,6 +49,7 @@ Encoding: UTF-8
 ByteCompile: true
 Suggests: 
     knitr,
+    glue,
     BiocStyle,
     rmarkdown,
     testthat (>= 2.1.0),
