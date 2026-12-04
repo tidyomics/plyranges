@@ -51,27 +51,8 @@ mutate_mcols_grp <- function(.data, dots) {
   return(.data)
 }
 
-# Pure base functions: they compute their value from their arguments alone.
-# They draw no random numbers, look up no names and have no side effects, so
-# a quosure that calls only these gives the same result as a closure of its
-# columns as in dplyr's mask, and running it a second time is safe.  Each
-# entry promises that, also under S4 dispatch, so keep the list small.
-mutate_pure_funs <- list(
-  base::`+`, base::`-`, base::`*`, base::`/`, base::`^`, base::`%%`,
-  base::`%/%`, base::`==`, base::`!=`, base::`<`, base::`>`, base::`<=`,
-  base::`>=`, base::`&`, base::`|`, base::`!`, base::`(`, base::`[`,
-  base::c, base::abs, base::sqrt, base::exp, base::log, base::log2,
-  base::log10, base::round, base::floor, base::ceiling, base::trunc,
-  base::sum, base::mean, base::min, base::max, base::length,
-  stats::median, stats::sd, stats::var, base::cumsum, base::rev,
-  base::is.na, base::ifelse, base::pmin, base::pmax, base::seq_len,
-  base::seq_along, base::as.integer, base::as.numeric, base::as.double,
-  base::as.character, base::as.logical, base::nchar, base::paste,
-  base::paste0
-)
-
 # Can grouped mutate evaluate `quo` as a closure of the columns `cols`?
-# Only when it uses no pronoun or n() and calls only mutate_pure_funs (an S4
+# Only when it uses no pronoun or n() and calls only pure_funs (an S4
 # generic counts as its default method).  Any other quosure needs dplyr's
 # mask: glue() and get() look names up, runif() draws random numbers.
 mutate_quo_is_pure <- function(quo, cols) {
@@ -79,7 +60,7 @@ mutate_quo_is_pure <- function(quo, cols) {
   if (!rlang::quo_is_symbolic(quo)) return(TRUE)
   refs <- quo_refs(quo, c(mask_pronouns, cols))
   !any(refs$vars %in% mask_pronouns) &&
-    refs_only(refs, mutate_pure_funs, generics = TRUE)
+    refs_only(refs, pure_funs, generics = TRUE)
 }
 
 # Grouped mutate on the shared partition (group_partition()), computed as

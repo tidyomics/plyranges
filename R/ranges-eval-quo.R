@@ -139,6 +139,26 @@ refs_only <- function(refs, funs, generics = FALSE) {
   !refs$opaque && all(vapply(fns, fun_in, logical(1), funs = funs))
 }
 
+# Pure base functions: they compute their value from their arguments alone.
+# They draw no random numbers, look up no names and have no side effects, so
+# a quosure that calls only these and uses no name the data mask binds gives
+# the same result wherever a verb evaluates it, and running it a second time
+# is safe.  Each entry promises that, also under S4 dispatch, so keep the
+# list small.  Pass it to refs_only() with `generics = TRUE`.
+pure_funs <- list(
+  base::`+`, base::`-`, base::`*`, base::`/`, base::`^`, base::`%%`,
+  base::`%/%`, base::`==`, base::`!=`, base::`<`, base::`>`, base::`<=`,
+  base::`>=`, base::`&`, base::`|`, base::`!`, base::`(`, base::`[`,
+  base::c, base::abs, base::sqrt, base::exp, base::log, base::log2,
+  base::log10, base::round, base::floor, base::ceiling, base::trunc,
+  base::sum, base::mean, base::min, base::max, base::length,
+  stats::median, stats::sd, stats::var, base::cumsum, base::rev,
+  base::is.na, base::ifelse, base::pmin, base::pmax, base::seq_len,
+  base::seq_along, base::as.integer, base::as.numeric, base::as.double,
+  base::as.character, base::as.logical, base::nchar, base::paste,
+  base::paste0
+)
+
 generic_default <- function(fn) {
   if (methods::is(fn, "genericFunction") &&
       methods::is(fn@default, "function")) {
