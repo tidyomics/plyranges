@@ -7,6 +7,9 @@
   functions, such as `mean()` and arithmetic, without dplyr's data mask.
   Other expressions still go through dplyr. plyranges now imports vctrs
   and needs dplyr 1.1.0 or later.
+* grouped `slice()`, `slice_head()`, `slice_tail()`, `slice_min()` and
+  `slice_max()` are faster. Their time now grows linearly with the number
+  of groups. Before, grouped `slice()` took time quadratic in it.
 * `mutate()` of a grouping column now updates the groups after the call,
   as in dplyr. Before, `group_keys()` and `summarise()` used the old groups.
   This also applies to an indirect change: ranges grouped by `end` get new

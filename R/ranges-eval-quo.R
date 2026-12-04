@@ -181,6 +181,18 @@ fun_in <- function(fn, funs) {
 mask_pronouns <- c(".data", ".env", ".top_env", ".__tidyeval_data_mask__.",
                    "~", "n")
 
+# The names that plyranges' data mask over `rng` binds: its columns, the
+# core range variables, n() and the pronouns.
+mask_names <- function(rng) {
+  enclos <- emptyenv()
+  env <- as.env(rng[integer(0)], enclos)
+  nms <- mask_pronouns
+  while (!identical(env, enclos)) {
+    nms <- c(nms, ls(env, all.names = TRUE))
+    env <- parent.env(env)
+  }
+  unique(nms)
+}
 
 set_dots_unnamed <- function(...) {
   dots <- rlang::enquos(...)
