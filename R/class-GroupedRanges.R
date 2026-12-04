@@ -96,8 +96,7 @@ group_ids <- function(group_df) {
   for (col in as.list(group_df)) {
     if (is(col, "Rle")) col <- S4Vectors::decode(col)
     if (!is.atomic(col) || isS4(col)) return(NULL)
-    # DataFrame match() gives NA, not a group, to NA and NaN doubles
-    if (anyNA(col) && (is.double(col) || is.complex(col))) return(NULL)
+    # match() gives NA and NaN groups of their own, as dplyr does
     code <- match(col, unique(col))
     if (is.null(ids)) {
       ids <- code

@@ -114,6 +114,53 @@ test_that("mutate of a grouping column updates the groups", {
   expect_equal(nrow(as.data.frame(summarise(mutate(gs, strand = "+"), n = n()))), 1L)
 })
 
+test_that("NA and NaN keys form groups of their own, as in dplyr", {
+  x <- c(1.5, NA, NaN, 0, NA, 1.5)
+  gr_na <- GRanges("chr1", IRanges(1:6, width = 1), x = x, score = 1:6)
+  g <- group_by(gr_na, x)
+  expect_equal(as.integer(g@group_indices), c(1L, 2L, 3L, 4L, 2L, 1L))
+  expect_equal(start(filter(g, TRUE)), 1:6)
+  expect_equal(start(filter(g, score == max(score))), 3:6)
+  expect_equal(start(dplyr::slice(g, n())), 3:6)
+
+  df <- dplyr::group_by(data.frame(x = x, score = 1:6), x)
+  got <- as.data.frame(summarise(g, n = n(), s = sum(score)))
+  want <- as.data.frame(dplyr::summarise(df, n = dplyr::n(), s = sum(score)))
+  # plyranges sorts keys with order(), which leaves NA before NaN here, and
+  # dplyr puts NaN first: compare with NA, then NaN, last
+  by_key <- function(d) {
+    d <- d[order(is.nan(d$x), is.na(d$x), d$x), ]
+    rownames(d) <- NULL
+    d
+  }
+  expect_equal(by_key(got), by_key(want))
+  expect_equal(mcols(mutate(g, m = mean(score)))$m,
+               dplyr::mutate(df, m = mean(score))$m)
+
+  # several key columns, one of them complex
+  gc <- group_by(GRanges("chr1", IRanges(1:4, width = 1),
+                         z = c(1i, NA, NA, 1i), k = c(NA, NA, 2, NA)), z, k)
+  expect_equal(as.integer(gc@group_indices), c(1L, 2L, 3L, 1L))
+})
+
+test_that("rows with an NA group index are in no group", {
+  # an S4 key column sends group_by() to the DataFrame match() fallback,
+  # which gives NA and NaN doubles an NA group index
+  gr_na <- GRanges("chr1", IRanges(1:6, width = 1),
+                   x = c(1.5, NA, NaN, 0, NA, 1.5), score = 1:6)
+  gr_na$r <- IRanges(rep(1L, 6), width = 1)
+  g <- suppressWarnings(group_by(gr_na, r, x))
+  expect_equal(as.integer(g@group_indices), c(1L, NA, NA, 4L, NA, 1L))
+  # as.data.frame() of the IRanges column warns "'optional' argument was
+  # ignored"
+  expect_equal(start(suppressWarnings(filter(g, score > 0))), c(1L, 4L, 6L))
+  expect_equal(start(suppressWarnings(dplyr::slice(g, 1))), c(1L, 4L))
+  expect_equal(
+    suppressMessages(mcols(mutate(g, m = mean(score)))$m),
+    c(3.5, 4, 3.5)
+  )
+})
+
 test_that("mutate of a grouping column to NULL errors, as in dplyr", {
   expect_error(mutate(group_by(gr_g, x), x = NULL), "missing")
 })
@@ -131,4 +178,3 @@ test_that("a core column mutate regroups ranges grouped by another core column",
   out <- mutate(group_by(gr_e, k), width = 10)
   expect_equal(group_keys(out)$k, 1:3)
 })
-
