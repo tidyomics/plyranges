@@ -165,9 +165,38 @@ jobs:
           remotes::install_cran("BiocManager")
         shell: Rscript {0}
 
+      ## update = FALSE: on Windows with R devel, the update pass fails with
+      ## "av.src[pkg.bin, "Version"]: subscript out of bounds" when a binary
+      ## index lists a package that the source index lacks. The dependency
+      ## passes below upgrade packages anyway.
       - name: Set BiocVersion
         run: |
-          BiocManager::install(version = Sys.getenv("BIOC_VERSION"), ask = FALSE)
+          BiocManager::install(version = Sys.getenv("BIOC_VERSION"), ask = FALSE, update = FALSE)
+        shell: Rscript {0}
+
+      ## TEMPORARY: rtracklayer 1.75.0 installs on the Bioconductor devel
+      ## builders, but its vignette fails to build, so Bioconductor 3.25 has no
+      ## rtracklayer package
+      ## (https://bioconductor.org/checkResults/devel/bioc-LATEST/rtracklayer/).
+      ## Until it is back, install it from Bioconductor git at a pinned commit,
+      ## without vignettes. The step does nothing when the repositories have
+      ## rtracklayer, so it is safe to leave in; remove it once they do.
+      - name: Install rtracklayer from source if Bioconductor lacks it
+        env:
+          RTRACKLAYER_REF: c7620c12af1b82d409b8d2aa76e14d610580d1ab
+        run: |
+          repos <- BiocManager::repositories()
+          if (!"rtracklayer" %in% rownames(available.packages(repos = repos))) {
+              message("rtracklayer is not in the repositories; installing from git")
+              remotes::install_git(
+                  "https://git.bioconductor.org/packages/rtracklayer",
+                  ref = Sys.getenv("RTRACKLAYER_REF"),
+                  dependencies = TRUE,
+                  repos = repos,
+                  build_vignettes = FALSE,
+                  upgrade = "never"
+              )
+          }
         shell: Rscript {0}
 
       ## Install the dependencies in two passes, to work around the issues at
@@ -298,9 +327,22 @@ jobs:
       - name: Install dependencies and pkgdown
         env:
           GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+          ## TEMPORARY: see "Install rtracklayer from source" in build-check.
+          RTRACKLAYER_REF: c7620c12af1b82d409b8d2aa76e14d610580d1ab
         run: |
           remotes::install_cran("BiocManager")
-          BiocManager::install(version = "devel", ask = FALSE)
+          BiocManager::install(version = "devel", ask = FALSE, update = FALSE)
+          repos <- BiocManager::repositories()
+          if (!"rtracklayer" %in% rownames(available.packages(repos = repos))) {
+              remotes::install_git(
+                  "https://git.bioconductor.org/packages/rtracklayer",
+                  ref = Sys.getenv("RTRACKLAYER_REF"),
+                  dependencies = TRUE,
+                  repos = repos,
+                  build_vignettes = FALSE,
+                  upgrade = "never"
+              )
+          }
           remotes::install_local(dependencies = TRUE, repos = BiocManager::repositories(), build_vignettes = FALSE, upgrade = TRUE)
           remotes::install_cran("pkgdown")
         shell: Rscript {0}
