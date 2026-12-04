@@ -111,29 +111,12 @@ slice.GroupedGenomicRanges <- function(.data, ..., .preserve = FALSE) {
   ))
 }
 
-# Base functions that compute nothing from where they are called.  A slice
-# expression built only from these, constants and names that the data mask
-# does not bind gives the same positions in every group.  Each entry
-# promises that, also under S4 dispatch, so keep the list small.
-slice_pure_funs <- list(base::`:`, base::`(`, base::c, base::`-`, base::`+`,
-                        base::`*`, base::`[`, base::`[[`, base::seq_len,
-                        base::seq.int, base::rep, base::rep_len,
-                        base::length, base::max, base::min,
-                        base::as.integer, base::as.numeric, base::as.double,
-                        base::integer, base::numeric)
-
-# Can the slice dots be evaluated once for all groups?  TRUE only when no
-# expression uses a name the data mask binds (a column, a pronoun, n()) and
-# every function it calls is, by identity, one of slice_pure_funs.
+# Can the slice dots be evaluated once for all groups?  TRUE only when every
+# expression is pure and uses no name the data mask binds (a column, a
+# pronoun, n()).
 slice_dots_invariant <- function(dots, rng) {
   names <- mask_names(rng)
-  for (q in dots) {
-    refs <- quo_refs(q, names)
-    if (length(refs$vars) > 0L || !refs_only(refs, slice_pure_funs)) {
-      return(FALSE)
-    }
-  }
-  TRUE
+  all(vapply(dots, quo_is_pure, logical(1), names = names))
 }
 
 # Global row numbers, sorted, when group g[j] takes position m[j] within
