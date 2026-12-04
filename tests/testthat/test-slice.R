@@ -151,7 +151,28 @@ test_that("grouped slice_head and slice_tail match a per-group loop", {
                per_group_ids(function(x) slice_tail(x, prop = 0.3)))
   small <- group_by(as_granges(data.frame(seqnames = "a", start = 1:5,
                                           width = 1, k = c(1, 1, 1, 2, 2))), k)
-  expect_error(slice_head(small, n = 3), "length of .data \\( 2 \\)")
+  # as in dplyr, n larger than a group is cut to the group size
+  expect_equal(start(slice_head(small, n = 3)), 1:5)
+  expect_equal(start(slice_tail(small, n = 4)), 1:5)
+  expect_equal(start(slice_max(small, start, n = 3)), 1:5)
+  expect_equal(start(slice_min(small, start, n = 3, with_ties = FALSE)), 1:5)
+  expect_equal(length(slice_sample(small, n = 3)), 5L)
+  expect_equal(length(slice_sample(small, n = 3, replace = TRUE)), 6L)
+  expect_equal(start(slice_head(ungroup(small), n = 10)), 1:5)
+})
+
+test_that("grouped slice_min and slice_max reject order_by vectors from outside", {
+  # a full-length vector recycles across a group differently than across the
+  # whole ranges, so each group evaluates it and gives its error
+  s <- as.numeric(seq_along(gr_many))
+  expect_error(slice_max(by_g, s, n = 1), "same length")
+  expect_error(suppressWarnings(slice_max(by_g, score + s, n = 1)), "same length")
+  # a scalar from outside is fine
+  k <- 2
+  expect_equal(grouped_ids(slice_max(by_g, score * k, n = 1)),
+               per_group_ids(function(x) slice_max(x, score * k, n = 1)))
+  expect_equal(grouped_ids(slice_max(by_g, score * !!k, n = 1)),
+               per_group_ids(function(x) slice_max(x, score * 2, n = 1)))
 })
 
 test_that("grouped slice_min and slice_max match a per-group loop", {
