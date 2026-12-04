@@ -131,9 +131,13 @@ jobs:
           cat(sprintf("v=%s\n", as.character(getRversion()[, 1:2])), file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
         shell: Rscript {0}
 
+      ## zizmor flags cache-poisoning because this workflow also deploys the
+      ## pkgdown site. GitHub scopes caches to the branch that wrote them, so a
+      ## PR cannot write a cache that a devel run restores. The caches hold
+      ## only R packages from CRAN and Bioconductor.
       - name: Cache R packages
         if: "!contains(github.event.head_commit.message, '/nocache') && runner.os != 'Linux'"
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@v6.1.0 # zizmor: ignore[cache-poisoning]
         with:
           path: ${{ env.R_LIBS_USER }}
           key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
@@ -143,7 +147,7 @@ jobs:
       ## that "Set R library home on Linux" points .libPaths() at.
       - name: Cache R packages on Linux
         if: "!contains(github.event.head_commit.message, '/nocache') && runner.os == 'Linux'"
-        uses: actions/cache@v6.1.0
+        uses: actions/cache@v6.1.0 # zizmor: ignore[cache-poisoning]
         with:
           path: /__w/_temp/Library
           key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
@@ -268,8 +272,9 @@ jobs:
         run: git config --global --add safe.directory /__w/plyranges/plyranges
 
       ## Keep the credentials: pkgdown::deploy_to_branch() pushes with them.
+      ## This job uploads no artifacts, so they cannot leak that way.
       - name: Checkout repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@v7.0.1 # zizmor: ignore[artipacked]
 
       - name: Query dependencies
         run: |
