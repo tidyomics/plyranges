@@ -363,17 +363,8 @@ slice_max.GroupedIntegerRanges <- slice_max.GroupedGenomicRanges
 
 # ── Internal helpers ───────────────────────────────────────────────────────────
 
-generate_slice <- function(.data, dots) {
-  os  <- overscope_ranges(.data)
-  inx <- overscope_eval_update(os, dots, bind_envir = FALSE)
-  check_num <- vapply(inx, is.numeric, logical(1))
-  if (any(!check_num)) {
-    stop("slice condition does not evaluate to an integer or numeric vector")
-  }
-  inx
-}
-
-# Resolve n / prop to a concrete integer size.
+# Resolve n / prop to a concrete integer size.  As in dplyr, an n larger
+# than `total` is cut to `total`, except when sampling with replacement.
 resolve_n_prop <- function(total, n = NULL, prop = NULL, replace = FALSE) {
   if (!is.null(n) && !is.null(prop)) {
     stop("Exactly one of `n` or `prop` must be supplied, not both.")
@@ -384,10 +375,7 @@ resolve_n_prop <- function(total, n = NULL, prop = NULL, replace = FALSE) {
   }
   if (is.null(n)) n <- 1L  # default to n = 1
   n <- as.integer(n)
-  if (!replace && n > total) {
-    stop(paste("`n` (", n, ") must be <= length of .data (", total, ").",
-               "Set `replace = TRUE` to use sampling with replacement."))
-  }
+  if (!replace) n <- min(n, as.integer(total))
   n
 }
 
@@ -518,11 +506,34 @@ apply_grouped_minmax <- function(.data, order_quo, n = NULL, prop = NULL,
 minmax_rowwise_values <- function(rng, order_quo) {
   names <- mask_names(rng)
   refs <- quo_refs(order_quo, names)
-  if (any(refs$vars %in% mask_pronouns) || !refs_only(refs, minmax_rowwise_funs)) {
+  if (any(refs$vars %in% mask_pronouns) ||
+      !refs_only(refs, minmax_rowwise_funs) ||
+      !leaves_scalar(rlang::quo_get_expr(order_quo), names,
+                     rlang::quo_get_env(order_quo))) {
     return(NULL)
   }
   vals <- rlang::eval_tidy(order_quo, data = overscope_ranges(rng))
   if (methods::is(vals, "Rle")) vals <- as.vector(vals)
   if (!is.numeric(vals) || length(vals) != length(rng)) return(NULL)
   vals
+}
+
+# Is every argument leaf of `expr` that the mask does not bind (`names`)
+# a value of length 1?  A leaf is a constant, or a name looked up in `env`.
+# A longer vector recycles across a group differently than across the whole
+# Ranges, so each group must evaluate it, and give its own error.
+leaves_scalar <- function(expr, names, env) {
+  if (is.symbol(expr)) {
+    nm <- as.character(expr)
+    if (nm %in% names) return(TRUE)
+    val <- get0(nm, envir = env, inherits = TRUE)
+    return(length(val) == 1L)
+  }
+  if (is.call(expr)) {
+    for (arg in as.list(expr)[-1L]) {
+      if (!leaves_scalar(arg, names, env)) return(FALSE)
+    }
+    return(TRUE)
+  }
+  length(expr) == 1L
 }

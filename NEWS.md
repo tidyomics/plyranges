@@ -10,6 +10,10 @@
 * grouped `slice()`, `slice_head()`, `slice_tail()`, `slice_min()` and
   `slice_max()` are faster. Their time now grows linearly with the number
   of groups. Before, grouped `slice()` took time quadratic in it.
+* `slice_head()`, `slice_tail()`, `slice_min()`, `slice_max()` and
+  `slice_sample()` now cut an `n` larger than the ranges, or than a group,
+  to that size, as dplyr does. Before, they stopped with an error.
+  `slice_sample(replace = TRUE)` still draws `n` ranges.
 * `mutate()` of a grouping column now updates the groups after the call,
   as in dplyr. Before, `group_keys()` and `summarise()` used the old groups.
   This also applies to an indirect change: ranges grouped by `end` get new
