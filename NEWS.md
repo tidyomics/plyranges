@@ -1,5 +1,9 @@
 # plyranges 1.35.1
 
+* `mutate()` of a grouping column now updates the groups after the call,
+  as in dplyr. Before, `group_keys()` and `summarise()` used the old groups.
+  This also applies to an indirect change: ranges grouped by `end` get new
+  groups after `mutate(width = ...)`.
 * [Chen-Yang Su](https://github.com/chenyangsu) fixed `slice_sample()`,
   `slice_min()` and `slice_max()` (#133): `weight_by` and `order_by` are now
   evaluated against the ranges, so they accept core columns such as `width`

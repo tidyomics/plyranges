@@ -87,3 +87,48 @@ test_that("group_by does not allow unknown columns", {
 
 
 
+
+# ---- regressions in the grouped fast paths --------------------------------
+
+gr_g <- GRanges("chr1", IRanges(1:6, width = 1),
+                x = c(1, 1, 2, 2, 3, 3), score = c(1, 2, 3, 4, 5, 6),
+                a = letters[1:6])
+
+test_that("mutate of a grouping column updates the groups", {
+  g2 <- mutate(group_by(gr_g, x), x = x %% 2)
+  expect_equal(sort(group_keys(g2)$x), c(0, 1))
+  expect_equal(mcols(mutate(g2, m = mean(score)))$m, rep(3.5, 6))
+
+  g10 <- mutate(group_by(gr_g, x), x = x * 10)
+  expect_equal(group_keys(filter(g10, score > 0))$x, c(10, 20, 30))
+  expect_equal(group_keys(dplyr::slice(g10, 1))$x, c(10, 20, 30))
+  expect_equal(as.data.frame(summarise(g10, n = n()))$x, c(10, 20, 30))
+
+  # later expressions in the same call still use the old groups, as in dplyr
+  m <- mutate(group_by(gr_g, x), x = 1, s = sum(score))
+  expect_equal(mcols(m)$s, c(3, 3, 7, 7, 11, 11))
+  expect_equal(nrow(group_keys(m)), 1L)
+
+  # a core grouping column
+  gs <- group_by(gr1, strand)
+  expect_equal(nrow(as.data.frame(summarise(mutate(gs, strand = "+"), n = n()))), 1L)
+})
+
+test_that("mutate of a grouping column to NULL errors, as in dplyr", {
+  expect_error(mutate(group_by(gr_g, x), x = NULL), "missing")
+})
+
+test_that("a core column mutate regroups ranges grouped by another core column", {
+  gr_e <- GRanges("chr1", IRanges(c(1, 5, 9), width = c(4, 4, 2)), k = 1:3)
+  out <- mutate(group_by(gr_e, end), width = 10)
+  expect_equal(group_keys(out)$end, c(10L, 14L, 18L))
+  expect_equal(as.data.frame(summarise(out, n = n()))$end, c(10L, 14L, 18L))
+
+  out <- mutate(group_by(gr_e, width), start = 1)
+  expect_equal(group_keys(out)$width, sort(unique(width(out))))
+
+  # a metadata grouping column keeps its groups
+  out <- mutate(group_by(gr_e, k), width = 10)
+  expect_equal(group_keys(out)$k, 1:3)
+})
+
