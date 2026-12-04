@@ -177,6 +177,21 @@ mutate.GroupedGenomicRanges <- function(.data, ...) {
 
   dots <- set_dots_named(...)
   check_colnames(names(dots))
+  out <- mutate_grouped(.data, dots)
+  # as in dplyr, a mutate of a grouping column recomputes the groups after
+  # the call, so the group keys and indices match the columns.  A change to
+  # one core column can move another (width moves end), so a mutate of any
+  # core column also regroups when the ranges are grouped by a core column.
+  gvars <- group_vars(.data)
+  core <- c("start", "end", "width", "seqnames", "strand")
+  if (any(names(dots) %in% gvars) ||
+      (any(gvars %in% core) && any(names(dots) %in% core))) {
+    out <- group_by(out@delegate, !!!groups(.data))
+  }
+  out
+}
+
+mutate_grouped <- function(.data, dots) {
   core_cols <- names(dots) %in% c("start", "end", "width", "seqnames", "strand")
 
   # if any S4 columns in mcols use plyranges group mutate

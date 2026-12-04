@@ -15,13 +15,17 @@ filter_rng <- function(.data, dots) {
 filter_grp <- function(.data, ...) {
     dots <- set_dots_unnamed(...)
     ii <- filter_rng(.data, dots)
-    inx <- S4Vectors::split(
-      seq_along(.data@delegate),
-      .data@group_indices
-    )
-    inx_update <- inx[ii]
-    rng <- .data@delegate[sort(unlist(inx_update))]
-    group_by(rng, !!!groups(.data))
+    p <- group_partition(.data)
+    if (is(ii, "LogicalList") &&
+        identical(lengths(ii, use.names = FALSE), IRanges::width(p$part))) {
+      # the grouped mask lists the rows in p$ord order, group by group
+      keep <- logical(length(.data))
+      keep[p$ord] <- unlist(ii, use.names = FALSE)
+      rows <- which(keep)
+    } else {
+      rows <- sort(unlist(IRanges::relist(p$ord, p$part)[ii]))
+    }
+    regroup_rows(.data, rows)
 }
 
 #' Subset a `Ranges` object

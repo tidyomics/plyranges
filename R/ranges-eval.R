@@ -34,9 +34,15 @@ overscope_ranges.DelegatingIntegerRanges <- overscope_ranges.DelegatingGenomicRa
 
 #' @export
 overscope_ranges.GroupedGenomicRanges <- function(x, envir = parent.frame()) {
-  env <- as.env(x@delegate, 
-                envir, 
-                tform = function(col) unname(S4Vectors::splitAsList(col, x@group_indices)))
+  p <- group_partition(x)
+  env <- as.env(x@delegate,
+                envir,
+                tform = function(col) {
+                  # a plain vector (no dim) skips extractROWS's NSBS checks
+                  rows <- if (is.atomic(col) && is.null(dim(col))) col[p$ord]
+                          else S4Vectors::extractROWS(col, p$ord)
+                  IRanges::relist(rows, p$part)
+                })
   new_data_mask(env, top = parent.env(env))
 }
 
