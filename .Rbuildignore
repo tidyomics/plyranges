@@ -10,3 +10,5 @@ Makefile
 ^Meta$
 ^\.github$
 ^pkgdown/
+^air\.toml$
+^\.pre-commit-config\.yaml$
