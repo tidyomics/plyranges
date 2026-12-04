@@ -219,6 +219,27 @@ group_partition <- function(.data) {
   IRanges::relist(p$ord, p$part)
 }
 
+# The grouped Ranges of `.data`'s rows `rows`, as group_by() on those rows
+# would give: groups are renumbered by first appearance and their keys are
+# the old keys' rows.  `rows` must come from group_partition(), so no row
+# has an NA group index.  The old group index is small, so tables indexed by
+# it replace hashing: the reversed assignment leaves each group's first row
+# in `first`.
+regroup_rows <- function(.data, rows) {
+  rng <- .data@delegate[rows]
+  g <- as.integer(.data@group_indices)[rows]
+  n_old <- nrow(.data@group_keys)
+  first <- integer(n_old)
+  first[rev(g)] <- rev(seq_along(g))
+  keep <- logical(length(g))
+  keep[first] <- TRUE
+  u <- g[keep]
+  code <- integer(n_old)
+  code[u] <- seq_along(u)
+  new(class(.data), rng, .data@group_keys[u, , drop = FALSE],
+      Rle(code[g]), length(u))
+}
+
 #' @method group_data GroupedGenomicRanges
 #' @export
 #' @importFrom dplyr group_data  
