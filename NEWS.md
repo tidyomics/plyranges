@@ -1,5 +1,8 @@
 # plyranges 1.35.1
 
+* grouped `group_by()`, `filter()` and `summarise()` are faster, most of
+  all with many groups. They number the groups by hashing and share one
+  row partition of the groups.
 * `mutate()` of a grouping column now updates the groups after the call,
   as in dplyr. Before, `group_keys()` and `summarise()` used the old groups.
   This also applies to an indirect change: ranges grouped by `end` get new
