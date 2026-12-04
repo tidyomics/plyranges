@@ -130,12 +130,10 @@ resolve_head <- function(head, env) {
 }
 
 # Does the expression call only `funs`?  It compares function objects by
-# identity.  With `generics = TRUE`, an S4 generic counts as its default
-# method, so base functions that Bioconductor makes generic (mean, paste)
-# still match.
-refs_only <- function(refs, funs, generics = FALSE) {
-  fns <- refs$funs
-  if (generics) fns <- lapply(fns, generic_default)
+# identity.  An S4 generic counts as its default method, so base functions
+# that Bioconductor makes generic (mean, paste) still match.
+refs_only <- function(refs, funs) {
+  fns <- lapply(refs$funs, generic_default)
   !refs$opaque && all(vapply(fns, fun_in, logical(1), funs = funs))
 }
 
@@ -144,7 +142,7 @@ refs_only <- function(refs, funs, generics = FALSE) {
 # a quosure that calls only these and uses no name the data mask binds gives
 # the same result wherever a verb evaluates it, and running it a second time
 # is safe.  Each entry promises that, also under S4 dispatch, so keep the
-# list small.  Pass it to refs_only() with `generics = TRUE`.
+# list small.
 pure_funs <- list(
   base::`+`, base::`-`, base::`*`, base::`/`, base::`^`, base::`%%`,
   base::`%/%`, base::`==`, base::`!=`, base::`<`, base::`>`, base::`<=`,
@@ -158,6 +156,13 @@ pure_funs <- list(
   base::as.character, base::as.logical, base::nchar, base::paste,
   base::paste0
 )
+
+# Is `quo` pure?  It calls only pure_funs, and of the names a data mask
+# binds (`names`) it uses only those in `allowed`.
+quo_is_pure <- function(quo, names, allowed = character(0)) {
+  refs <- quo_refs(quo, names)
+  all(refs$vars %in% allowed) && refs_only(refs, pure_funs)
+}
 
 generic_default <- function(fn) {
   if (methods::is(fn, "genericFunction") &&
