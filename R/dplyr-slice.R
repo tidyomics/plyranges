@@ -85,21 +85,69 @@ slice.Ranges <- function(.data, ..., .preserve = FALSE) {
 #' @export
 slice.GroupedGenomicRanges <- function(.data, ..., .preserve = FALSE) {
   dots <- set_dots_unnamed(...)
-  inx <- .group_rows(.data)
+  p <- group_partition(.data)
+  len <- IRanges::width(p$part)
   rng <- .data@delegate
-  mch <- as(
-    lapply(inx, 
-           function(i) unlist(generate_slice(rng[i], dots))
-    ),
-    "IntegerList"
-  )
-  inx <- inx[mch]
-  inx <- inx[!is.na(inx)]
-  
-  rng <- rng[sort(unlist(inx))]
-  
-  group_by(rng, !!!groups(.data))
-  
+  inx <- IRanges::relist(p$ord, p$part)
+  first <- NULL
+  if (length(len) > 0L && slice_dots_invariant(dots, rng)) {
+    # The dots give the same positions in every group: evaluate them once,
+    # on the first group.  A warning sends them to the loop over groups,
+    # which gives it again; the dots are pure, so a second run is safe.
+    first <- tryCatch(list(unlist(generate_slice(rng[inx[[1L]]], dots))),
+                      warning = function(w) NULL)
+  }
+  if (!is.null(first)) {
+    first <- as.integer(first[[1L]])
+    return(regroup_rows(.data, slice_rows_by_position(
+      p, rep.int(first, length(len)),
+      rep(seq_along(len), each = length(first))
+    )))
+  }
+  pos <- lapply(inx, function(i) unlist(generate_slice(rng[i], dots)))
+  pos <- as(pos, "IntegerList")
+  regroup_rows(.data, slice_rows_by_position(
+    p, unlist(pos, use.names = FALSE), rep(seq_along(len), lengths(pos))
+  ))
+}
+
+# Can the slice dots be evaluated once for all groups?  TRUE only when every
+# expression is pure and uses no name the data mask binds (a column, a
+# pronoun, n()).
+slice_dots_invariant <- function(dots, rng) {
+  names <- mask_names(rng)
+  all(vapply(dots, quo_is_pure, logical(1), names = names))
+}
+
+# Global row numbers, sorted, when group g[j] takes position m[j] within
+# the partition `p` (group_partition()), as subsetting each group's rows by
+# its positions and dropping the NAs gives: positions past the end of a group
+# and NA positions take nothing, and a group with a negative position keeps
+# its other rows.  The rows come from the groups' offsets in p$ord, so the
+# work grows with the positions, except that a negative position marks the
+# rows of the groups it drops from.  A group mixing a negative position with
+# a positive or NA one goes to List subsetting, which gives its error.
+slice_rows_by_position <- function(p, m, g) {
+  len <- width(p$part)
+  st <- start(p$part)
+  neg <- !is.na(m) & m < 0L
+  drops <- logical(length(len))
+  drops[g[neg]] <- TRUE
+  if (any(drops[g] & (is.na(m) | m > 0L))) {
+    widths <- tabulate(g, length(len))
+    mch <- IRanges::relist(m, IRanges::PartitioningByWidth(widths))
+    inx <- IRanges::relist(p$ord, p$part)[mch]
+    return(sort(unlist(inx[!is.na(inx)])))
+  }
+  keep <- !drops[g] & !is.na(m) & m >= 1L & m <= len[g]
+  rows <- p$ord[st[g[keep]] + m[keep] - 1L]
+  if (any(drops)) {
+    kept <- rep.int(drops, len)
+    d <- neg & -m <= len[g]
+    kept[st[g[d]] - m[d] - 1L] <- FALSE
+    rows <- c(rows, p$ord[kept])
+  }
+  sort(rows)
 }
 
 #' @rdname slice-ranges
@@ -225,8 +273,7 @@ slice_sample.GroupedGenomicRanges <- function(.data, ..., n = NULL,
     i[local_inx]
   })
 
-  rng_out <- rng[sort(unlist(selected))]
-  group_by(rng_out, !!!groups(.data))
+  regroup_rows(.data, sort(unlist(selected)))
 }
 
 #' @rdname slice-ranges
@@ -299,17 +346,8 @@ slice_max.GroupedIntegerRanges <- slice_max.GroupedGenomicRanges
 
 # ── Internal helpers ───────────────────────────────────────────────────────────
 
-generate_slice <- function(.data, dots) {
-  os  <- overscope_ranges(.data)
-  inx <- overscope_eval_update(os, dots, bind_envir = FALSE)
-  check_num <- vapply(inx, is.numeric, logical(1))
-  if (any(!check_num)) {
-    stop("slice condition does not evaluate to an integer or numeric vector")
-  }
-  inx
-}
-
-# Resolve n / prop to a concrete integer size.
+# Resolve n / prop to a concrete integer size.  As in dplyr, an n larger
+# than `total` is cut to `total`, except when sampling with replacement.
 resolve_n_prop <- function(total, n = NULL, prop = NULL, replace = FALSE) {
   if (!is.null(n) && !is.null(prop)) {
     stop("Exactly one of `n` or `prop` must be supplied, not both.")
@@ -320,10 +358,7 @@ resolve_n_prop <- function(total, n = NULL, prop = NULL, replace = FALSE) {
   }
   if (is.null(n)) n <- 1L  # default to n = 1
   n <- as.integer(n)
-  if (!replace && n > total) {
-    stop(paste("`n` (", n, ") must be <= length of .data (", total, ").",
-               "Set `replace = TRUE` to use sampling with replacement."))
-  }
+  if (!replace) n <- min(n, as.integer(total))
   n
 }
 
@@ -379,34 +414,109 @@ minmax_index <- function(.data, order_quo, n = NULL, prop = NULL, with_ties,
 }
 
 # Apply a grouped slice using a per-group index function.
-# `index_fn` receives the group size and returns *local* indices.
+# `index_fn` receives the group size and returns *local* indices.  It
+# depends on the size alone, so it runs once per distinct size.  The sizes
+# run in group order, so the first error is the first group's error.
 apply_grouped_slice <- function(.data, index_fn) {
-  rng      <- .data@delegate
-  grp_rows <- .group_rows(.data)
-
-  selected <- lapply(grp_rows, function(i) {
-    local_inx <- index_fn(length(i))
-    local_inx <- local_inx[local_inx >= 1L & local_inx <= length(i)]
-    i[local_inx]
+  p <- group_partition(.data)
+  len <- IRanges::width(p$part)
+  sizes <- unique(len)
+  pos <- lapply(sizes, function(s) {
+    i <- index_fn(s)
+    i[i >= 1L & i <= s]
   })
-
-  rng_out <- rng[sort(unlist(selected))]
-  group_by(rng_out, !!!groups(.data))
+  pos <- pos[match(len, sizes)]
+  regroup_rows(.data, slice_rows_by_position(
+    p, as.integer(unlist(pos, use.names = FALSE)),
+    rep(seq_along(len), lengths(pos))
+  ))
 }
+
+# Base functions that act element by element.  An order_by built from
+# these, constants and columns has the same values in a group as on the
+# whole Ranges, so slice_min() and slice_max() can evaluate it once.
+minmax_rowwise_funs <- list(base::`+`, base::`-`, base::`*`, base::`/`,
+                            base::`^`, base::`(`, base::abs)
 
 # Grouped min / max helper.
 apply_grouped_minmax <- function(.data, order_quo, n = NULL, prop = NULL,
                                  with_ties, decreasing) {
-  rng      <- .data@delegate
-  grp_rows <- .group_rows(.data)
+  rng <- .data@delegate
+  vals <- minmax_rowwise_values(rng, order_quo)
+  if (is.null(vals)) {
+    selected <- lapply(.group_rows(.data), function(i) {
+      local_inx <- minmax_index(rng[i], order_quo, n = n, prop = prop,
+                                with_ties = with_ties, decreasing = decreasing)
+      i[local_inx]
+    })
+    return(regroup_rows(.data, sort(unlist(selected))))
+  }
 
-  selected <- lapply(grp_rows, function(i) {
-    sub       <- rng[i]
-    local_inx <- minmax_index(sub, order_quo, n = n, prop = prop,
-                              with_ties = with_ties, decreasing = decreasing)
-    i[local_inx]
-  })
+  # rows group by group; within a group, by value, NAs dropped, as
+  # minmax_index() orders each group
+  p <- group_partition(.data)
+  len <- IRanges::width(p$part)
+  vals <- vals[p$ord]
+  gid <- rep(seq_along(len), len)
+  o <- order(gid, vals, decreasing = c(FALSE, decreasing),
+             method = "radix", na.last = NA)
+  g <- gid[o]
+  sizes <- unique(len)
+  size <- vapply(sizes, function(s) resolve_n_prop(s, n = n, prop = prop),
+                 integer(1))[match(len, sizes)]
+  # the number of rows each group keeps before ties, and the rank of each
+  # ordered row within its group
+  take <- pmin(size, tabulate(g, length(len)))
+  rank <- sequence(tabulate(g, length(len)))
+  if (with_ties) {
+    # a group's threshold is the value at its last taken rank
+    last <- o[rank == take[g]]
+    threshold <- rep(NA_real_, length(len))
+    threshold[gid[last]] <- vals[last]
+    t <- threshold[gid]
+    keep <- if (decreasing) vals >= t else vals <= t
+    rows <- p$ord[which(keep)]
+  } else {
+    rows <- p$ord[o[rank <= take[g]]]
+  }
+  regroup_rows(.data, sort(rows))
+}
 
-  rng_out <- rng[sort(unlist(selected))]
-  group_by(rng_out, !!!groups(.data))
+# The order_by values on the whole Ranges, when they equal the values that
+# each group gives on its own: order_by uses only columns, constants and
+# minmax_rowwise_funs, and gives a numeric value per range.  Otherwise
+# NULL, and each group evaluates order_by itself.
+minmax_rowwise_values <- function(rng, order_quo) {
+  names <- mask_names(rng)
+  refs <- quo_refs(order_quo, names)
+  if (any(refs$vars %in% mask_pronouns) ||
+      !refs_only(refs, minmax_rowwise_funs) ||
+      !leaves_scalar(rlang::quo_get_expr(order_quo), names,
+                     rlang::quo_get_env(order_quo))) {
+    return(NULL)
+  }
+  vals <- rlang::eval_tidy(order_quo, data = overscope_ranges(rng))
+  if (methods::is(vals, "Rle")) vals <- as.vector(vals)
+  if (!is.numeric(vals) || length(vals) != length(rng)) return(NULL)
+  vals
+}
+
+# Is every argument leaf of `expr` that the mask does not bind (`names`)
+# a value of length 1?  A leaf is a constant, or a name looked up in `env`.
+# A longer vector recycles across a group differently than across the whole
+# Ranges, so each group must evaluate it, and give its own error.
+leaves_scalar <- function(expr, names, env) {
+  if (is.symbol(expr)) {
+    nm <- as.character(expr)
+    if (nm %in% names) return(TRUE)
+    val <- get0(nm, envir = env, inherits = TRUE)
+    return(length(val) == 1L)
+  }
+  if (is.call(expr)) {
+    for (arg in as.list(expr)[-1L]) {
+      if (!leaves_scalar(arg, names, env)) return(FALSE)
+    }
+    return(TRUE)
+  }
+  length(expr) == 1L
 }

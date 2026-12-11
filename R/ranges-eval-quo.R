@@ -147,12 +147,13 @@ pure_funs <- list(
   base::`+`, base::`-`, base::`*`, base::`/`, base::`^`, base::`%%`,
   base::`%/%`, base::`==`, base::`!=`, base::`<`, base::`>`, base::`<=`,
   base::`>=`, base::`&`, base::`|`, base::`!`, base::`(`, base::`[`,
-  base::c, base::abs, base::sqrt, base::exp, base::log, base::log2,
-  base::log10, base::round, base::floor, base::ceiling, base::trunc,
+  base::`[[`, base::`:`, base::c, base::abs, base::sqrt, base::exp,
+  base::log, base::log2, base::log10, base::round, base::floor, base::ceiling, base::trunc,
   base::sum, base::mean, base::min, base::max, base::length,
   stats::median, stats::sd, stats::var, base::cumsum, base::rev,
   base::is.na, base::ifelse, base::pmin, base::pmax, base::seq_len,
-  base::seq_along, base::as.integer, base::as.numeric, base::as.double,
+  base::seq_along, base::seq.int, base::rep, base::rep_len, base::integer,
+  base::numeric, base::as.integer, base::as.numeric, base::as.double,
   base::as.character, base::as.logical, base::nchar, base::paste,
   base::paste0
 )
@@ -181,6 +182,18 @@ fun_in <- function(fn, funs) {
 mask_pronouns <- c(".data", ".env", ".top_env", ".__tidyeval_data_mask__.",
                    "~", "n")
 
+# The names that plyranges' data mask over `rng` binds: its columns, the
+# core range variables, n() and the pronouns.
+mask_names <- function(rng) {
+  enclos <- emptyenv()
+  env <- as.env(rng[integer(0)], enclos)
+  nms <- mask_pronouns
+  while (!identical(env, enclos)) {
+    nms <- c(nms, ls(env, all.names = TRUE))
+    env <- parent.env(env)
+  }
+  unique(nms)
+}
 
 set_dots_unnamed <- function(...) {
   dots <- rlang::enquos(...)
