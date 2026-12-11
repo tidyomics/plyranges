@@ -57,3 +57,43 @@ test_that("left overlap joins add distance and keep column types", {
   expect_identical(target$b_score, c(4L, 5L, NA))
   expect_identical(target$distance, c(15L, 15L, NA))
 })
+
+test_that("left overlap joins stop if a 'distance' column exists", {
+  # only one side has a distance column, so it keeps its name
+  a_dist <- a
+  a_dist$distance <- 1:3
+  expect_error(
+    join_overlap_left(a_dist, b, maxgap = 15, distance = TRUE),
+    "already have one"
+  )
+  b_dist <- b
+  b_dist$distance <- 9L
+  expect_error(
+    join_overlap_left(a, b_dist, maxgap = 15, distance = TRUE),
+    "already have one"
+  )
+
+  # both sides have one, so the suffixes rename them
+  target <- join_overlap_left(a_dist, b_dist, maxgap = 15, distance = TRUE)
+  expect_identical(target$distance.x, c(1L, 1L, 2L, 2L, 3L))
+  expect_identical(target$distance.y, c(9L, 9L, 9L, 9L, NA))
+  expect_identical(target$distance, c(5L, 15L, 15L, 5L, NA))
+
+  # without distance = TRUE the column is kept as it is
+  target <- join_overlap_left(a_dist, b, maxgap = 15)
+  expect_identical(target$distance, c(1L, 1L, 2L, 2L, 3L))
+})
+
+test_that("left overlap joins of IRanges add distance", {
+  x <- ranges(a)
+  y <- ranges(b)
+  mcols(y) <- DataFrame(b_name = paste0("b", 1:4))
+  target <- join_overlap_left(x, y, maxgap = 15, distance = TRUE)
+  expect_identical(mcols(target)$b_name, c("b1", "b2", "b3", "b4", NA))
+  expect_identical(mcols(target)$distance, c(5L, 15L, 15L, 5L, NA))
+
+  # neither side has metadata columns
+  target <- join_overlap_left(x, ranges(b), maxgap = 15, distance = TRUE)
+  expect_identical(mcols(target)$distance, c(5L, 15L, 15L, 5L, NA))
+  expect_identical(colnames(mcols(target)), "distance")
+})
