@@ -943,7 +943,7 @@ sessionInfo()
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ggplot2_4.0.5        plyranges_1.35.2     dplyr_1.2.1         
+    ##  [1] ggplot2_4.0.5        plyranges_1.35.3     dplyr_1.2.1         
     ##  [4] GenomicRanges_1.62.1 Seqinfo_1.0.0        IRanges_2.44.0      
     ##  [7] S4Vectors_0.48.1     BiocGenerics_0.56.0  generics_0.1.4      
     ## [10] BiocStyle_2.38.0    
