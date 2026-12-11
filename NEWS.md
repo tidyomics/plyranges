@@ -21,6 +21,17 @@
 * `group_by()` on a double or complex column with `NA` or `NaN` now gives
   these rows groups of their own, as dplyr does. Before, they had no group:
   `filter()` and `slice()` dropped them, and `summarise()` gave wrong counts.
+* `join_overlap_left()` and its variants now accept `List` and
+  `XStringSet` metadata columns on the right, for example `CharacterList`
+  and `DNAStringSet`. Ranges without an overlap get an empty element in
+  these columns. Before, the join stopped with "subscript contains NAs"
+  (#91).
+* `mutate()` now keeps a base list value as one list column. Before, it
+  split the list into several columns or recycled its first element (#91).
+* If some ranges have no overlap, `join_overlap_left(distance = TRUE)` and
+  `join_overlap_left_directed(distance = TRUE)` now keep the types of the
+  right metadata columns. Before, the columns of these ranges were out of
+  order, and values changed type, for example from integer to character.
 
 
 # plyranges 1.35.1
