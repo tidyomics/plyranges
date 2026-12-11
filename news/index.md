@@ -8,6 +8,7 @@
   [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
   are faster, most of all with many groups. They number the groups by
   hashing and share one row partition of the groups.
+
 - grouped
   [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html)
   evaluates expressions that call only pure base functions, such as
@@ -15,6 +16,7 @@
   arithmetic, without dplyr’s data mask. Other expressions still go
   through dplyr. plyranges now imports vctrs and needs dplyr 1.1.0 or
   later.
+
 - grouped
   [`slice()`](https://rdrr.io/pkg/IRanges/man/slice-methods.html),
   [`slice_head()`](https://dplyr.tidyverse.org/reference/slice.html),
@@ -25,6 +27,7 @@
   Before, grouped
   [`slice()`](https://rdrr.io/pkg/IRanges/man/slice-methods.html) took
   time quadratic in it.
+
 - [`slice_head()`](https://dplyr.tidyverse.org/reference/slice.html),
   [`slice_tail()`](https://dplyr.tidyverse.org/reference/slice.html),
   [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html),
@@ -33,6 +36,7 @@
   now cut an `n` larger than the ranges, or than a group, to that size,
   as dplyr does. Before, they stopped with an error.
   `slice_sample(replace = TRUE)` still draws `n` ranges.
+
 - [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) of a
   grouping column now updates the groups after the call, as in dplyr.
   Before,
@@ -41,6 +45,7 @@
   [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
   used the old groups. This also applies to an indirect change: ranges
   grouped by `end` get new groups after `mutate(width = ...)`.
+
 - [`group_by()`](https://dplyr.tidyverse.org/reference/group_by.html) on
   a double or complex column with `NA` or `NaN` now gives these rows
   groups of their own, as dplyr does. Before, they had no group:
@@ -49,6 +54,7 @@
   dropped them, and
   [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
   gave wrong counts.
+
 - [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
   and its variants now accept `List` and `XStringSet` metadata columns
   on the right, for example `CharacterList`, `DNAStringSet`,
@@ -56,29 +62,62 @@
   an empty element in these columns. Before, the join stopped with
   “subscript contains NAs”
   ([\#91](https://github.com/tidyomics/plyranges/issues/91)).
+
 - [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
   and its variants now accept nested `DataFrame` and `data.frame`
   metadata columns on the right. Ranges without an overlap get a row of
   `NA` values in these columns.
+
 - If all ranges overlap,
   [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
   now keeps the levels of factor `Rle` columns on the right. If a column
   cannot hold missing values, the error message now names the column.
+
 - If a metadata column named `distance` exists on only one side,
   `join_overlap_left(distance = TRUE)` now stops with an error. Before,
   it overwrote that column or stopped with an unclear error. If both
   sides have one, the suffixes rename them as usual.
+
 - `join_overlap_left(distance = TRUE)` on `IRanges` now adds the
   distance column. Before, it ignored the argument.
+
 - [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) now
   keeps a base list value as one list column. Before, it split the list
   into several columns or recycled its first element
   ([\#91](https://github.com/tidyomics/plyranges/issues/91)).
+
 - If some ranges have no overlap, `join_overlap_left(distance = TRUE)`
   and `join_overlap_left_directed(distance = TRUE)` now keep the types
   of the right metadata columns. Before, the columns of these ranges
   were out of order, and values changed type, for example from integer
   to character.
+
+- [`group_split()`](https://dplyr.tidyverse.org/reference/group_split.html)
+  now takes `.keep`, as the dplyr generic does. The old `keep` argument
+  still works but gives a deprecation warning. This removes the S3
+  generic/method warning in `R CMD check`
+  ([\#104](https://github.com/tidyomics/plyranges/issues/104)).
+
+- [`group_data()`](https://dplyr.tidyverse.org/reference/group_data.html)
+  now works on ungrouped ranges. It returns one group that holds every
+  range, as dplyr does. Before, the method was not registered.
+
+- [`join_mcols_inner()`](https://tidyomics.github.io/plyranges/reference/mcols-joins.md)
+  and
+  [`join_mcols_left()`](https://tidyomics.github.io/plyranges/reference/mcols-joins.md)
+  now pass `...` to
+  [`S4Vectors::merge()`](https://rdrr.io/pkg/S4Vectors/man/Vector-merge.html),
+  as documented. Before, any extra argument failed with “unused
+  argument”.
+
+- The validity check of anchored ranges now rejects an anchor with more
+  than one value. Before, this check had no effect.
+
+- removed the unregistered
+  [`sample_n()`](https://dplyr.tidyverse.org/reference/sample_n.html)
+  method, which dplyr never reached. Use
+  [`slice_sample()`](https://dplyr.tidyverse.org/reference/slice.html)
+  instead. Also removed unused internal code and unused imports.
 
 ## plyranges 1.35.1
 
