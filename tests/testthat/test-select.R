@@ -64,3 +64,23 @@ test_that("dropping everything sets mcols slot to empty", {
   expect_equivalent(ir4, IRanges(ir1))
 })
 
+
+test_that("select works on grouped ranges", {
+  # select.DelegatingGenomicRanges passed its quosures as one list argument,
+  # which tidyselect rejected, so every grouped select failed.
+  grg <- group_by(gr1, score)
+  res <- select(grg, gc)
+  expect_s4_class(res, "GroupedGenomicRanges")
+  expect_identical(names(mcols(res)), "gc")
+  expect_identical(mcols(res)$gc, mcols(gr1)$gc)
+  expect_identical(names(mcols(select(grg, -counts))), c("score", "gc"))
+
+  irg <- group_by(ir1, score)
+  res <- select(irg, counts)
+  expect_s4_class(res, "GroupedIntegerRanges")
+  expect_identical(mcols(res)$counts, mcols(ir1)$counts)
+
+  res <- select(grg, start, gc, .drop_ranges = TRUE)
+  expect_s4_class(res, "DataFrame")
+  expect_identical(names(res), c("start", "gc"))
+})

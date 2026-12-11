@@ -79,7 +79,7 @@ select.DelegatingGenomicRanges <- function(.data, ..., .drop_ranges = FALSE) {
   }
 
   delegate <- .data@delegate
-  delegate <- select_rng(delegate, .drop_ranges,  dots)
+  delegate <- rlang::inject(select_rng(delegate, .drop_ranges, !!!dots))
   if (.drop_ranges) {
     return(delegate)
   } else {
