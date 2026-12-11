@@ -1,5 +1,12 @@
 # plyranges 1.35.2
 
+* `select()` gives clearer errors (#99). A column that does not exist
+  gives tidyselect's message, which names that column. A core range column,
+  such as `start` or `strand`, gives a message that names only that column
+  and suggests `.drop_ranges = TRUE`. Before, all of these errors listed
+  every core column. plyranges now needs tidyselect 1.2.0 or later.
+* `select()` on grouped ranges works again. Before, it stopped with an
+  error for every column.
 * grouped `group_by()`, `filter()` and `summarise()` are faster, most of
   all with many groups. They number the groups by hashing and share one
   row partition of the groups.

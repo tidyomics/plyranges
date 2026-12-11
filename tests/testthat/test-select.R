@@ -21,8 +21,41 @@ test_that("no selection returns the same object", {
 })
 
 test_that("dropping core parts throws an error...", {
-  expect_error(select(ir0, start))
-  expect_error(select(gr0, start))
+  core <- "plyranges_error_select_core"
+  expect_error(select(ir0, start), "core range column `start`", class = core)
+  expect_error(select(gr0, start), "core range column `start`", class = core)
+  expect_error(select(gr1, gc, strand), "core range column `strand`",
+               class = core)
+  expect_error(select(group_by(gr1, score), width),
+               "core range column `width`", class = core)
+  expect_error(select(group_by(ir1, score), end),
+               "core range column `end`", class = core)
+})
+
+test_that("selecting a missing column names that column (#99)", {
+  oob <- "vctrs_error_subscript_oob"
+  msg <- "Column `nope` doesn't exist"
+  expect_error(select(ir1, nope), msg, class = oob)
+  expect_error(select(gr1, nope), msg, class = oob)
+  # objects without metadata columns
+  expect_error(select(ir0, nope), msg, class = oob)
+  expect_error(select(gr0, nope), msg, class = oob)
+  expect_error(select(gr1, nope, .drop_ranges = TRUE), msg, class = oob)
+  expect_error(select(group_by(gr1, score), nope), msg, class = oob)
+  expect_error(select(group_by(ir1, score), nope), msg, class = oob)
+  # positions count metadata columns only
+  expect_error(select(gr1, 5), "Location 5 doesn't exist", class = oob)
+})
+
+test_that("select errors report the select() call, not the helper", {
+  call_fn <- function(expr) {
+    err <- tryCatch(expr, error = identity)
+    as.character(conditionCall(err)[[1]])
+  }
+  expect_identical(call_fn(select(gr1, nope)), "select")
+  expect_identical(call_fn(select(gr1, start)), "select")
+  expect_identical(call_fn(select(gr1, nope, .drop_ranges = TRUE)), "select")
+  expect_identical(call_fn(select(group_by(gr1, score), nope)), "select")
 })
 
 test_that("...unless allowing to drop ranges", {
