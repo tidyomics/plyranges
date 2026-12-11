@@ -33,17 +33,114 @@ mutate_mcols <- function(.data, .mutated) {
 # PPA grouped mutate speedup, 2025
 mutate_mcols_grp <- function(.data, dots) {
 
-  # generate grouped df
   grps <- dplyr::group_vars(.data)
   df <- as.data.frame(dplyr::ungroup(.data))
-  df <- dplyr::group_by(df,!!!rlang::syms(grps))
+  cols <- mutate_cols_grp(df, dots, .data, grps)
+  if (is.null(cols)) {
+    # dplyr's grouped mutate
+    df <- dplyr::group_by(df, !!!rlang::syms(grps))
+    df <- dplyr::ungroup(dplyr::mutate(df, !!!dots))
+  } else {
+    df <- dplyr::mutate(dplyr::as_tibble(df), !!!cols)
+  }
 
-  mcols(.data) <- dplyr::mutate(df, !!!dots) %>%
-    dplyr::ungroup() %>%
-    dplyr::select(-tidyselect::any_of(c("start", "end", "width", "seqnames", "strand"))) %>%
-    as("DataFrame")
+  core <- c("start", "end", "width", "seqnames", "strand")
+  df <- dplyr::select(df, -tidyselect::any_of(core))
+  mcols(.data) <- as(df, "DataFrame")
 
   return(.data)
+}
+
+# Can grouped mutate evaluate `quo` as a closure of the columns `cols`?
+# Only when it uses no pronoun or n() and calls only pure_funs.  Any other
+# quosure needs dplyr's mask: glue() and get() look names up, runif() draws
+# random numbers.
+mutate_quo_is_pure <- function(quo, cols) {
+  if (is.null(rlang::quo_get_expr(quo))) return(FALSE)
+  if (!rlang::quo_is_symbolic(quo)) return(TRUE)
+  quo_is_pure(quo, c(mask_pronouns, cols), allowed = cols)
+}
+
+# Grouped mutate on the shared partition (group_partition()), computed as
+# dplyr's grouped mutate computes it. Each quosure becomes a function of the
+# columns of `df` it names. The function is called once per group on those
+# columns chopped by the partition, with the groups in dplyr's order (sorted
+# keys), and the results are combined as dplyr does: size 1 or the group
+# size, recycled, and unchopped into row order by list_unchop(), which casts
+# them to their common type. Later quosures see the columns made by earlier
+# ones. Returns the new columns in order, or NULL to leave the call to dplyr.
+# The check comes before any evaluation: a quosure that is not pure
+# (mutate_quo_is_pure()) or an NA group index sends the whole call to dplyr.
+# After evaluation, a result of another size, a warning or an error also
+# sends it to dplyr, which then gives its own error or warning. Every
+# quosure is pure, so that second run gives the same values.
+#' @importFrom vctrs vec_chop vec_slice vec_recycle
+#' @importFrom vctrs list_sizes list_unchop
+mutate_cols_grp <- function(df, dots, .data, grps) {
+  gi <- as.integer(.data@group_indices)
+  if (length(gi) == 0L || anyNA(gi) ||
+      isTRUE(getOption("dplyr.legacy_locale"))) {
+    return(NULL)
+  }
+  cols_seen <- names(df)
+  for (i in seq_along(dots)) {
+    if (!mutate_quo_is_pure(dots[[i]], cols_seen)) return(NULL)
+    cols_seen <- union(cols_seen, names(dots)[i])
+  }
+  tryCatch({
+    p <- group_partition(.data)
+    width <- IRanges::width(p$part)
+    # dplyr evaluates and combines the groups in the order of their keys
+    first <- p$ord[IRanges::start(p$part)]
+    eo <- do.call(order, c(unname(as.list(df[first, grps, drop = FALSE])),
+                           method = "radix"))
+    sizes <- width[eo]
+    n <- nrow(df)
+    # perm lists the rows group by group in that order; inv undoes it
+    perm <- p$ord[seq_len(n) - rep(cumsum(sizes) - sizes -
+                                     IRanges::start(p$part)[eo] + 1L, sizes)]
+    inv <- integer(n)
+    inv[perm] <- seq_len(n)
+    chop <- function(col) vec_chop(vec_slice(col, perm), sizes = sizes)
+    cols <- as.list(df)
+    out <- vector("list", length(dots))
+    names(out) <- names(dots)
+    for (i in seq_along(dots)) {
+      quo <- dots[[i]]
+      expr <- rlang::quo_get_expr(quo)
+      if (!rlang::quo_is_symbolic(quo)) {
+        value <- vec_recycle(expr, n)
+      } else if (is.symbol(expr) && as.character(expr) %in% names(cols)) {
+        value <- cols[[as.character(expr)]]
+      } else {
+        args <- intersect(all.names(expr), names(cols))
+        formals <- rep(alist(x = ), length(args))
+        names(formals) <- args
+        fn <- rlang::new_function(formals, expr, rlang::quo_get_env(quo))
+        if (length(args)) {
+          chunks <- .mapply(fn, lapply(cols[args], chop), NULL)
+        } else {
+          chunks <- lapply(eo, function(g) fn())
+        }
+        chunk_sizes <- list_sizes(chunks)
+        if (any(chunk_sizes != sizes & chunk_sizes != 1L)) return(NULL)
+        if (length(chunks) == 1L) {
+          value <- vec_recycle(chunks[[1L]], n)
+        } else if (all(chunk_sizes == 1L)) {
+          # one value a group: recycled by row
+          value <- list_unchop(chunks)
+          value <- vec_slice(value, order(eo)[gi])
+        } else {
+          short <- which(chunk_sizes != sizes)
+          chunks[short] <- Map(vec_recycle, chunks[short], sizes[short])
+          value <- vec_slice(list_unchop(chunks), inv)
+        }
+      }
+      cols[[names(dots)[i]]] <- value
+      out[i] <- list(value)
+    }
+    out
+  }, warning = function(w) NULL, error = function(e) NULL)
 }
 
 

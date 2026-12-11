@@ -94,6 +94,16 @@ gr_g <- GRanges("chr1", IRanges(1:6, width = 1),
                 x = c(1, 1, 2, 2, 3, 3), score = c(1, 2, 3, 4, 5, 6),
                 a = letters[1:6])
 
+# the new columns of a grouped mutate on `gr`, and the same mutate by dplyr
+# on a data.frame copy, grouped by x
+mutate_both <- function(gr, ...) {
+  got <- mcols(mutate(group_by(gr, x), ...))
+  df <- dplyr::group_by(as.data.frame(gr), x)
+  want <- dplyr::ungroup(dplyr::mutate(df, ...))
+  new <- setdiff(names(want), names(as.data.frame(gr)))
+  list(got = as.list(got[new]), want = as.list(want[new]))
+}
+
 test_that("mutate of a grouping column updates the groups", {
   g2 <- mutate(group_by(gr_g, x), x = x %% 2)
   expect_equal(sort(group_keys(g2)$x), c(0, 1))
@@ -161,6 +171,53 @@ test_that("rows with an NA group index are in no group", {
   )
 })
 
+test_that("grouped mutate looks names up as dplyr's data mask does", {
+  a <- "global"
+  for (r in list(
+    mutate_both(gr_g, l = get("a")),
+    mutate_both(gr_g, l = paste(a, collapse = "")),
+    mutate_both(gr_g, l = { z <- score; z * 2 }),
+    mutate_both(gr_g, l = n(), k = cur_group_id()),
+    mutate_both(gr_g, l = .data$score + nchar(.env$a)),
+    mutate_both(gr_g, l = score - mean(score), k = l * 2),
+    mutate_both(gr_g, l = dplyr::across(score, mean)$score)
+  )) {
+    expect_equal(r$got, r$want)
+  }
+  skip_if_not_installed("glue")
+  r <- mutate_both(gr_g, l = as.character(glue::glue("{a}")))
+  expect_equal(r$got, r$want)
+  expect_equal(r$got$l, letters[1:6])
+})
+
+test_that("a warning in grouped mutate does not change the random draws", {
+  set.seed(1)
+  got <- suppressWarnings(mcols(mutate(group_by(gr_g, x), r = runif(1),
+                                       z = as.integer(a))))$r
+  after <- runif(1)
+  set.seed(1)
+  want <- dplyr::mutate(dplyr::group_by(as.data.frame(gr_g), x), r = runif(1))$r
+  expect_equal(got, want)
+  expect_equal(after, runif(1))
+})
+
+test_that("grouped mutate takes the closures only for pure expressions", {
+  is_pure <- function(...) {
+    dots <- plyranges:::set_dots_named(...)
+    vapply(dots, plyranges:::mutate_quo_is_pure, logical(1),
+           cols = c("score", "a", "gc"))
+  }
+  expect_true(all(is_pure(score - mean(score), gc / sum(gc),
+                          paste(a, collapse = ""), median(score), 3, score)))
+  # these look names up, draw random numbers or need dplyr's mask
+  expect_false(any(is_pure(get("a"), runif(1), n(), .data$score,
+                           dplyr::across(score, mean))))
+  # a function of the same name is not base's.  (A local mean() would not
+  # do: plyranges binds the Bioconductor mean() generic in front of it.)
+  sum <- function(x) x
+  expect_false(is_pure(sum(score)))
+})
+
 test_that("mutate of a grouping column to NULL errors, as in dplyr", {
   expect_error(mutate(group_by(gr_g, x), x = NULL), "missing")
 })
@@ -177,4 +234,11 @@ test_that("a core column mutate regroups ranges grouped by another core column",
   # a metadata grouping column keeps its groups
   out <- mutate(group_by(gr_e, k), width = 10)
   expect_equal(group_keys(out)$k, 1:3)
+})
+
+test_that("grouped mutate recycles an injected constant over all rows, as dplyr", {
+  v <- 1:6
+  r <- mutate_both(gr_g, y = !!v)
+  expect_equal(r$got, r$want)
+  expect_equal(r$got$y, v)
 })
