@@ -1,6 +1,6 @@
 # Changelog
 
-## plyranges 1.35.1
+## plyranges 1.35.2
 
 - grouped
   [`group_by()`](https://dplyr.tidyverse.org/reference/group_by.html),
@@ -49,6 +49,9 @@
   dropped them, and
   [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
   gave wrong counts.
+
+## plyranges 1.35.1
+
 - [Chen-Yang Su](https://github.com/chenyangsu) fixed
   [`slice_sample()`](https://dplyr.tidyverse.org/reference/slice.html),
   [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html) and

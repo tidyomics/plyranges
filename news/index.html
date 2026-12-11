@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">plyranges</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.35.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.35.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,7 +35,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="1.35.1" id="plyranges-1351">plyranges 1.35.1<a class="anchor" aria-label="anchor" href="#plyranges-1351"></a></h2>
+<h2 class="pkg-version" data-toc-text="1.35.2" id="plyranges-1352">plyranges 1.35.2<a class="anchor" aria-label="anchor" href="#plyranges-1352"></a></h2>
 <ul><li>grouped <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by()</a></code>, <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter()</a></code> and <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code> are faster, most of all with many groups. They number the groups by hashing and share one row partition of the groups.</li>
 <li>grouped <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> evaluates expressions that call only pure base functions, such as <code><a href="https://rdrr.io/pkg/BiocGenerics/man/mean.html" class="external-link">mean()</a></code> and arithmetic, without dplyr’s data mask. Other expressions still go through dplyr. plyranges now imports vctrs and needs dplyr 1.1.0 or later.</li>
 <li>grouped <code><a href="https://rdrr.io/pkg/IRanges/man/slice-methods.html" class="external-link">slice()</a></code>, <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_head()</a></code>, <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_tail()</a></code>, <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_min()</a></code> and <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_max()</a></code> are faster. Their time now grows linearly with the number of groups. Before, grouped <code><a href="https://rdrr.io/pkg/IRanges/man/slice-methods.html" class="external-link">slice()</a></code> took time quadratic in it.</li>
@@ -45,7 +45,10 @@
 <code><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate()</a></code> of a grouping column now updates the groups after the call, as in dplyr. Before, <code><a href="https://dplyr.tidyverse.org/reference/group_data.html" class="external-link">group_keys()</a></code> and <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code> used the old groups. This also applies to an indirect change: ranges grouped by <code>end</code> get new groups after <code>mutate(width = ...)</code>.</li>
 <li>
 <code><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by()</a></code> on a double or complex column with <code>NA</code> or <code>NaN</code> now gives these rows groups of their own, as dplyr does. Before, they had no group: <code><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter()</a></code> and <code><a href="https://rdrr.io/pkg/IRanges/man/slice-methods.html" class="external-link">slice()</a></code> dropped them, and <code><a href="https://dplyr.tidyverse.org/reference/summarise.html" class="external-link">summarise()</a></code> gave wrong counts.</li>
-<li>
+</ul></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="1.35.1" id="plyranges-1351">plyranges 1.35.1<a class="anchor" aria-label="anchor" href="#plyranges-1351"></a></h2>
+<ul><li>
 <a href="https://github.com/chenyangsu" class="external-link">Chen-Yang Su</a> fixed <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_sample()</a></code>, <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_min()</a></code> and <code><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice_max()</a></code> (<a href="https://github.com/tidyomics/plyranges/issues/133" class="external-link">#133</a>): <code>weight_by</code> and <code>order_by</code> are now evaluated against the ranges, so they accept core columns such as <code>width</code> or <code>start</code> and expressions such as <code>width * gc</code>, as well as <code>Rle</code> metadata columns. This applies to grouped ranges too.</li>
 <li>fixed the <em>fluentGenomics</em> workflow link in the README (<a href="https://github.com/tidyomics/plyranges/issues/132" class="external-link">#132</a>)</li>
 </ul></div>
