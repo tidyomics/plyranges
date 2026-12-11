@@ -2,13 +2,13 @@
 # a Ranges derivative object with an anchor.
 # --- GenomicRanges and friends ---
 validAnchoredRanges <- function(object, valid_anchors =  c("start", "end", "center", "centre", "5p", "3p")) {  
-  if (length(object@anchor) > 1L) {
-    paste("anchor must be character vector of length 1.")
+  if (length(object@anchor) != 1L) {
+    return("anchor must be a character vector of length 1.")
   }
-  
   if (!(object@anchor %in% valid_anchors)) {
-    paste(object@anchor, "is not a valid anchor.")
+    return(paste(object@anchor, "is not a valid anchor."))
   }
+  TRUE
 }
 
 setClass("AnchoredGenomicRanges",

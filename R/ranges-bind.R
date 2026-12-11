@@ -85,11 +85,6 @@ all_integer_ranges <- function(x) {
   x
 }
 
-# .check_ranges_list <- function(x, .id = NULL) {
-#   if (is(x, "RangesList")) return(unlist(x, recursive = TRUE), .id))
-#   x
-# }
-
 .check_id_var <- function(x, .id = NULL) {
   if (!is.null(.id)) {
     stopifnot(is.character(.id) & length(.id) == 1L)

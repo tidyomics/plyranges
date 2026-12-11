@@ -242,3 +242,24 @@ test_that("grouped mutate recycles an injected constant over all rows, as dplyr"
   expect_equal(r$got, r$want)
   expect_equal(r$got$y, v)
 })
+
+test_that("group_data() on ungrouped ranges gives one group of every row", {
+  ir <- as_iranges(data.frame(start = 1:4, width = 2))
+  gd <- dplyr::group_data(ir)
+  expect_equal(nrow(gd), 1L)
+  expect_equal(as.list(gd$.rows), list(1:4))
+})
+
+test_that("group_split() takes .keep, and keep with a warning (#104)", {
+  gr <- as_granges(data.frame(seqnames = "chr1", start = 1:4, width = 2,
+                              g = c("a", "a", "b", "b")))
+  by_g <- group_by(gr, g)
+  dropped <- group_split(by_g, .keep = FALSE)
+  expect_length(dropped, 2L)
+  expect_false("g" %in% names(mcols(dropped[[1]])))
+  expect_true("g" %in% names(mcols(group_split(by_g)[[1]])))
+  expect_warning(old <- group_split(by_g, keep = FALSE), "deprecated")
+  expect_identical(old, dropped)
+  # ungrouped ranges with grouping variables in ...
+  expect_identical(group_split(gr, g, .keep = FALSE), dropped)
+})

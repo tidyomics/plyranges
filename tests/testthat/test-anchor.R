@@ -68,3 +68,23 @@ test_that("AnchoredGenomicRanges and friends", {
   # TODO ranges derivatives work as expected
 
 })
+
+test_that("anchors must have length one", {
+  gr <- as_granges(data.frame(seqnames = "chr1", start = 1:3, width = 2))
+  bad <- anchor_start(gr)
+  bad@anchor <- c("start", "end")
+  expect_match(validObject(bad, test = TRUE), "length 1")
+  bad@anchor <- "middle"
+  expect_match(validObject(bad, test = TRUE), "not a valid anchor")
+})
+
+test_that("anchor_centre() is anchor_center()", {
+  gr <- as_granges(data.frame(seqnames = "chr1", start = 1:3, width = 2))
+  expect_identical(anchor_centre(gr), anchor_center(gr))
+})
+
+test_that("summarise() works on anchored IRanges", {
+  ir <- as_iranges(data.frame(start = 1:3, width = 2, x = 1:3))
+  res <- summarise(anchor_start(ir), s = sum(x))
+  expect_equal(res$s, 6L)
+})

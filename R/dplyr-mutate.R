@@ -141,7 +141,6 @@ mutate_cols_grp <- function(df, dots, .data, grps) {
 
 
 
-#' @importFrom methods selectMethod
 mutate_core <- function(.data, .mutated) {
   all_cols <- names(.mutated)
   core_cols <- all_cols[all_cols %in%

@@ -132,7 +132,3 @@ n_distinct <- function(var) {
     return(length(BiocGenerics::unique(var)))
   }
 }
-
-is_empty_quos <- function(quos) {
-  length(quos) == 0L
-}
