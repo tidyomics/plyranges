@@ -1,12 +1,21 @@
 # ported from HelloRanges
-na_cols <- function(x) {
+# Returns `n` missing values of the same type as `x`. List-like S4 vectors
+# (CharacterList, DNAStringSet, GRangesList, ...) cannot be subset by NA,
+# so their missing value is an empty element.
+na_cols <- function(x, n = 1L) {
   if (is(x, "IRanges"))
     return(IRanges(0L, -1L))
   if (is(x, "GRanges"))
     return(GRanges(".", IRanges(0L, -1L)))
+  if (is(x, "List") || is(x, "XStringSet")) {
+    return(BiocGenerics::relist(
+      BiocGenerics::unlist(x, use.names = FALSE)[0L],
+      IRanges::PartitioningByEnd(integer(n))
+    ))
+  }
   if (is(x, "Rle"))
     x <- S4Vectors::decode(x)
-  ans <- x[NA_integer_]
+  ans <- x[rep(NA_integer_, n)]
   if (is(x, "Rle"))
     ans <- S4Vectors::Rle(ans)
   ans
@@ -34,11 +43,12 @@ na_dframe <- function(dframe, nrows) {
   if (is.null(ncol(dframe))) return(NULL)
   if (ncol(dframe) == 0) return(empty)
   
-  tform <- na_cols
-  if (nrows == 0) tform <- zero_cols
-  
   for (i in colnames(dframe)) {
-      empty[[i]] <- tform(dframe[[i]])
+    if (nrows == 0) {
+      empty[[i]] <- zero_cols(dframe[[i]])
+    } else {
+      empty[[i]] <- na_cols(dframe[[i]], nrows)
+    }
   }
 
   empty
@@ -72,11 +82,7 @@ add_na_seqlevels <- function(x) {
 
   # ranges object
   rng_only_left <- x[only_left]
-  if (distance) {
-    # add NA distances for the ranges only on the left
-    mcols(rng_only_left)$distance <- rep(NA, length(rng_only_left))
-  }
-  
+
   # if there are no right mcols create an empty DataFrame
   # otherwise propagate missing values to the outer frame
   mcols_outer <- na_dframe(mcols(right), sum(only_left))
@@ -86,6 +92,11 @@ add_na_seqlevels <- function(x) {
 
   } else {
     mcols(rng_only_left) <- mcols_outer
+  }
+
+  # add NA distances last, so the columns line up with those of `left`
+  if (distance) {
+    mcols(rng_only_left)$distance <- rep(NA_integer_, length(rng_only_left))
   }
 
   names(mcols(rng_only_left)) <- names(mcols(left))

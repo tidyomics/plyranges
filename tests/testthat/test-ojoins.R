@@ -280,3 +280,45 @@ test_that("outer join returns correct results", {
   
   
 })
+
+test_that("outer join fills S4 list columns with empty elements (#91)", {
+  x <- GRanges(c("chr1:1-10", "chr1:21-30", "chr1:50-60"))
+  y <- GRanges("chr1:25-30")
+  y$letter <- CharacterList("a")
+  y$n <- IntegerList(1:2)
+
+  target <- join_overlap_left(x, y)
+  expect_s4_class(target$letter, "CharacterList")
+  expect_identical(as.list(target$letter),
+                   list(character(0), "a", character(0)))
+  expect_identical(as.list(target$n), list(integer(0), 1:2, integer(0)))
+  expect_identical(granges(target), x)
+
+  target <- join_overlap_left_directed(x, y)
+  expect_identical(lengths(target$letter), c(0L, 1L, 0L))
+
+  # every range on the left has an overlap
+  target <- join_overlap_left(x[2], y)
+  expect_identical(target$letter, y$letter)
+
+  # no overlaps at all
+  target <- join_overlap_left(x[1], y)
+  expect_identical(lengths(target$letter), 0L)
+
+  # IRanges
+  ir <- ranges(y)
+  mcols(ir) <- DataFrame(letter = CharacterList("a"))
+  target <- join_overlap_left(ranges(x), ir)
+  expect_identical(lengths(mcols(target)$letter), c(0L, 1L, 0L))
+})
+
+test_that("outer join fills XStringSet columns with empty strings (#91)", {
+  skip_if_not_installed("Biostrings")
+  x <- GRanges(c("chr1:1-10", "chr1:21-30"))
+  y <- GRanges("chr1:25-30")
+  y$seq <- Biostrings::DNAStringSet("ACGT")
+
+  target <- join_overlap_left(x, y)
+  expect_s4_class(target$seq, "DNAStringSet")
+  expect_identical(as.character(target$seq), c("", "ACGT"))
+})
