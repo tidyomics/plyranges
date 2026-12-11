@@ -1,4 +1,4 @@
-# plyranges 1.35.1
+# plyranges 1.35.2
 
 * grouped `group_by()`, `filter()` and `summarise()` are faster, most of
   all with many groups. They number the groups by hashing and share one
@@ -21,6 +21,10 @@
 * `group_by()` on a double or complex column with `NA` or `NaN` now gives
   these rows groups of their own, as dplyr does. Before, they had no group:
   `filter()` and `slice()` dropped them, and `summarise()` gave wrong counts.
+
+
+# plyranges 1.35.1
+
 * [Chen-Yang Su](https://github.com/chenyangsu) fixed `slice_sample()`,
   `slice_min()` and `slice_max()` (#133): `weight_by` and `order_by` are now
   evaluated against the ranges, so they accept core columns such as `width`
