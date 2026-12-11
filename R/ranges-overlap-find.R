@@ -94,7 +94,7 @@ add_hits_mcols <- function(left, hits, hits_mcols_to_keep = NULL){
     hit_meta <- mcols(hits)[hits_mcols_to_keep]
     names(hit_meta) <- names(hits_mcols_to_keep)
     
-    if (names(hits_mcols_to_keep) %in% names(mcols(left))) {
+    if (any(names(hits_mcols_to_keep) %in% names(mcols(left)))) {
       bad_names <- names(hits_mcols_to_keep)[names(hits_mcols_to_keep) %in% names(mcols(left))]
       bad_names <- paste(bad_names, collapse = ", ")
       error <- paste0("Cannot join metadata. The following columns already exist in input: ", bad_names)

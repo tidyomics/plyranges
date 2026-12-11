@@ -142,7 +142,10 @@ refs_only <- function(refs, funs) {
 # a quosure that calls only these and uses no name the data mask binds gives
 # the same result wherever a verb evaluates it, and running it a second time
 # is safe.  Each entry promises that, also under S4 dispatch, so keep the
-# list small.
+# list small.  The import makes R CMD check count stats as used, because it
+# does not look at `::` calls outside function bodies.
+#' @importFrom stats median sd var
+#' @noRd
 pure_funs <- list(
   base::`+`, base::`-`, base::`*`, base::`/`, base::`^`, base::`%%`,
   base::`%/%`, base::`==`, base::`!=`, base::`<`, base::`>`, base::`<=`,

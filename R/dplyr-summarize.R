@@ -51,7 +51,7 @@ check_n <- function(.data) {
 #' is valid, a DataFrame is always returned.
 #'
 #' @return A \code{S4Vectors::\link[S4Vectors:DataFrame-class]{DataFrame()}}
-#' @importFrom S4Vectors rbind cbind
+#' @importFrom S4Vectors cbind
 #' @importFrom dplyr summarise summarize
 #' @examples
 #' df <- data.frame(start = 1:10, width = 5,  seqnames = "seq1",
@@ -75,7 +75,7 @@ summarise.DelegatingGenomicRanges <- function(.data, ...) {
   summarize_rng(delegate, dots)
 }
 
-#' @method summarise DelegatingGenomicRanges
+#' @method summarise DelegatingIntegerRanges
 #' @export
 summarise.DelegatingIntegerRanges <- function(.data, ...) {
   dots <- set_dots_named(...)
@@ -84,7 +84,6 @@ summarise.DelegatingIntegerRanges <- function(.data, ...) {
 }
 
 #' @importFrom rlang !!! enquos
-#' @importFrom dplyr bind_cols bind_rows
 #' @method summarise GroupedGenomicRanges
 #' @export
 summarise.GroupedGenomicRanges <- function(.data, ...) {

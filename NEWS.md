@@ -46,6 +46,20 @@
   order, and values changed type, for example from integer to character.
 
 
+* `group_split()` now takes `.keep`, as the dplyr generic does. The old
+  `keep` argument still works but gives a deprecation warning. This removes
+  the S3 generic/method warning in `R CMD check` (#104).
+* `group_data()` now works on ungrouped ranges. It returns one group that
+  holds every range, as dplyr does. Before, the method was not registered.
+* `join_mcols_inner()` and `join_mcols_left()` now pass `...` to
+  `S4Vectors::merge()`, as documented. Before, any extra argument failed
+  with "unused argument".
+* The validity check of anchored ranges now rejects an anchor with more
+  than one value. Before, this check had no effect.
+* removed the unregistered `sample_n()` method, which dplyr never reached.
+  Use `slice_sample()` instead. Also removed unused internal code and
+  unused imports.
+
 # plyranges 1.35.1
 
 * [Chen-Yang Su](https://github.com/chenyangsu) fixed `slice_sample()`,

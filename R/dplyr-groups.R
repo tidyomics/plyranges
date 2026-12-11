@@ -254,15 +254,17 @@ group_data.GroupedGenomicRanges <- function(.data) {
 group_data.GroupedIntegerRanges <- group_data.GroupedGenomicRanges
 
 #' @method group_data Ranges
+#' @export
 group_data.Ranges <- function(.data) {
-  .rows <- as(seq_len(length(.data)), "IntegerList")
+  .rows <- IRanges::IntegerList(seq_len(length(.data)))
   S4Vectors::DataFrame(.rows = .rows)
 }
 
 #' @method group_split GroupedGenomicRanges
 #' @export
 #' @importFrom dplyr group_split
-group_split.GroupedGenomicRanges <- function(.tbl, ..., keep = TRUE) {
+group_split.GroupedGenomicRanges <- function(.tbl, ..., .keep = TRUE, keep = NULL) {
+  .keep <- check_keep_arg(.keep, keep)
   if (length(enquos(...)) > 0) {
     warning("Ignoring arguments to `...` 
             and using existing group structure")
@@ -270,7 +272,7 @@ group_split.GroupedGenomicRanges <- function(.tbl, ..., keep = TRUE) {
   
   rng <- .tbl@delegate 
   
-  if (!keep) {
+  if (!.keep) {
     vars_drop <- lapply(group_vars(.tbl), function(.) rlang::quo(-!!.))
     rng <- select(rng, !!!vars_drop)
   } 
@@ -284,9 +286,23 @@ group_split.GroupedIntegerRanges <- group_split.GroupedGenomicRanges
 
 #' @method group_split Ranges
 #' @export
-group_split.Ranges <- function(.tbl, ..., keep = TRUE) {
+group_split.Ranges <- function(.tbl, ..., .keep = TRUE, keep = NULL) {
+  .keep <- check_keep_arg(.keep, keep)
   if (length(enquos(...)) == 0) {
     return(as(.tbl, "List"))
   }
-  NextMethod(group_by(.tbl, ...))
+  group_split(group_by(.tbl, ...), .keep = .keep)
+}
+
+# `keep` was renamed to `.keep` to match the dplyr generic (#104).
+check_keep_arg <- function(.keep, keep) {
+  if (!is.null(keep)) {
+    warning(
+      "The `keep` argument of `group_split()` is deprecated. ",
+      "Use `.keep` instead.",
+      call. = FALSE
+    )
+    return(keep)
+  }
+  .keep
 }

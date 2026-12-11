@@ -15,7 +15,7 @@
 #'
 #'
 #' @importFrom dplyr pull
-#' @importFrom rlang enquo quo_is_missing
+#' @importFrom rlang enquo
 #' @importFrom tidyselect eval_select
 #' @seealso [dplyr::pull()]
 #' @name pull-ranges

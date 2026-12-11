@@ -1,4 +1,4 @@
-.join_mcols <- function(x, y, by = NULL, all) {
+.join_mcols <- function(x, y, by = NULL, all, ...) {
   x_id <- x
   x_id$.id <- factor(seq_along(x))
   if (!is(y, "DataFrame")) {
@@ -13,7 +13,7 @@
     }
     message("Joining with `by = ", deparse(by), "`")
   }
-  new_mcols <- S4Vectors::merge(mcols(x_id), y, by = by, sort = FALSE, all = all)
+  new_mcols <- S4Vectors::merge(mcols(x_id), y, by = by, sort = FALSE, all = all, ...)
   new_mcols <- new_mcols[order(new_mcols$.id), ]
   new_x <- x[as.integer(new_mcols$.id)]
   new_mcols$.id <- NULL
@@ -58,7 +58,6 @@
 #' join_mcols_inner(x, y, by="id")
 #' join_mcols_left(x, y, by="id")
 #'
-#' @importFrom dplyr left_join
 #' @importFrom rlang .data
 #' @importFrom S4Vectors merge
 #'
