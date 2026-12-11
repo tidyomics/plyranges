@@ -15,6 +15,24 @@
   arithmetic, without dplyr’s data mask. Other expressions still go
   through dplyr. plyranges now imports vctrs and needs dplyr 1.1.0 or
   later.
+- grouped
+  [`slice()`](https://rdrr.io/pkg/IRanges/man/slice-methods.html),
+  [`slice_head()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_tail()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html) and
+  [`slice_max()`](https://dplyr.tidyverse.org/reference/slice.html) are
+  faster. Their time now grows linearly with the number of groups.
+  Before, grouped
+  [`slice()`](https://rdrr.io/pkg/IRanges/man/slice-methods.html) took
+  time quadratic in it.
+- [`slice_head()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_tail()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html),
+  [`slice_max()`](https://dplyr.tidyverse.org/reference/slice.html) and
+  [`slice_sample()`](https://dplyr.tidyverse.org/reference/slice.html)
+  now cut an `n` larger than the ranges, or than a group, to that size,
+  as dplyr does. Before, they stopped with an error.
+  `slice_sample(replace = TRUE)` still draws `n` ranges.
 - [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) of a
   grouping column now updates the groups after the call, as in dplyr.
   Before,
