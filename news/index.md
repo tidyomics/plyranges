@@ -2,6 +2,35 @@
 
 ## plyranges 1.35.1
 
+- grouped
+  [`group_by()`](https://dplyr.tidyverse.org/reference/group_by.html),
+  [`filter()`](https://dplyr.tidyverse.org/reference/filter.html) and
+  [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
+  are faster, most of all with many groups. They number the groups by
+  hashing and share one row partition of the groups.
+- grouped
+  [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html)
+  evaluates expressions that call only pure base functions, such as
+  [`mean()`](https://rdrr.io/pkg/BiocGenerics/man/mean.html) and
+  arithmetic, without dplyr’s data mask. Other expressions still go
+  through dplyr. plyranges now imports vctrs and needs dplyr 1.1.0 or
+  later.
+- [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) of a
+  grouping column now updates the groups after the call, as in dplyr.
+  Before,
+  [`group_keys()`](https://dplyr.tidyverse.org/reference/group_data.html)
+  and
+  [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
+  used the old groups. This also applies to an indirect change: ranges
+  grouped by `end` get new groups after `mutate(width = ...)`.
+- [`group_by()`](https://dplyr.tidyverse.org/reference/group_by.html) on
+  a double or complex column with `NA` or `NaN` now gives these rows
+  groups of their own, as dplyr does. Before, they had no group:
+  [`filter()`](https://dplyr.tidyverse.org/reference/filter.html) and
+  [`slice()`](https://rdrr.io/pkg/IRanges/man/slice-methods.html)
+  dropped them, and
+  [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
+  gave wrong counts.
 - [Chen-Yang Su](https://github.com/chenyangsu) fixed
   [`slice_sample()`](https://dplyr.tidyverse.org/reference/slice.html),
   [`slice_min()`](https://dplyr.tidyverse.org/reference/slice.html) and

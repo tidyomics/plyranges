@@ -304,13 +304,13 @@ sessionInfo()
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] SummarizedExperiment_1.40.0 rjson_0.2.23               
-    ##  [3] xfun_0.62                   bslib_0.12.0               
+    ##  [3] xfun_0.63                   bslib_0.12.0               
     ##  [5] htmlwidgets_1.6.4           Biobase_2.70.0             
     ##  [7] lattice_0.23-1              vctrs_0.7.3                
     ##  [9] tools_4.5.2                 bitops_1.1-0               
     ## [11] curl_8.2.0                  parallel_4.5.2             
     ## [13] tibble_3.3.1                pkgconfig_2.0.3            
-    ## [15] Matrix_1.7-6                desc_1.4.3                 
+    ## [15] Matrix_1.7-7                desc_1.4.3                 
     ## [17] cigarillo_1.0.0             lifecycle_1.0.5            
     ## [19] compiler_4.5.2              Rsamtools_2.26.0           
     ## [21] textshaping_1.1.0           Biostrings_2.78.0          
@@ -329,10 +329,10 @@ sessionInfo()
     ## [47] withr_3.0.3                 rmarkdown_2.32             
     ## [49] XVector_0.50.0              httr_1.4.9                 
     ## [51] matrixStats_1.5.0           otel_0.3.0                 
-    ## [53] ragg_1.5.2                  evaluate_1.0.5             
+    ## [53] ragg_1.6.0                  evaluate_1.0.5             
     ## [55] knitr_1.52                  BiocIO_1.20.0              
     ## [57] rtracklayer_1.70.1          rlang_1.3.0                
     ## [59] glue_1.8.1                  BiocManager_1.30.27        
     ## [61] jsonlite_2.0.0              R6_2.6.1                   
     ## [63] MatrixGenerics_1.22.0       GenomicAlignments_1.46.0   
-    ## [65] systemfonts_1.3.4           fs_2.1.0
+    ## [65] systemfonts_1.3.5           fs_2.1.0

@@ -943,21 +943,21 @@ sessionInfo()
     ## [8] base     
     ## 
     ## other attached packages:
-    ##  [1] ggplot2_4.0.4        plyranges_1.35.1     dplyr_1.2.1         
+    ##  [1] ggplot2_4.0.5        plyranges_1.35.1     dplyr_1.2.1         
     ##  [4] GenomicRanges_1.62.1 Seqinfo_1.0.0        IRanges_2.44.0      
     ##  [7] S4Vectors_0.48.1     BiocGenerics_0.56.0  generics_0.1.4      
     ## [10] BiocStyle_2.38.0    
     ## 
     ## loaded via a namespace (and not attached):
     ##  [1] SummarizedExperiment_1.40.0 gtable_0.3.6               
-    ##  [3] rjson_0.2.23                xfun_0.62                  
+    ##  [3] rjson_0.2.23                xfun_0.63                  
     ##  [5] bslib_0.12.0                htmlwidgets_1.6.4          
     ##  [7] Biobase_2.70.0              lattice_0.23-1             
     ##  [9] vctrs_0.7.3                 tools_4.5.2                
     ## [11] bitops_1.1-0                curl_8.2.0                 
     ## [13] parallel_4.5.2              tibble_3.3.1               
-    ## [15] pkgconfig_2.0.3             Matrix_1.7-6               
-    ## [17] RColorBrewer_1.1-3          S7_1.0.0                   
+    ## [15] pkgconfig_2.0.3             Matrix_1.7-7               
+    ## [17] RColorBrewer_1.1-3          S7_1.0.1                   
     ## [19] desc_1.4.3                  cigarillo_1.0.0            
     ## [21] lifecycle_1.0.5             farver_2.1.2               
     ## [23] compiler_4.5.2              Rsamtools_2.26.0           
@@ -978,10 +978,10 @@ sessionInfo()
     ## [53] scales_1.4.0                rmarkdown_2.32             
     ## [55] XVector_0.50.0              httr_1.4.9                 
     ## [57] matrixStats_1.5.0           otel_0.3.0                 
-    ## [59] ragg_1.5.2                  evaluate_1.0.5             
+    ## [59] ragg_1.6.0                  evaluate_1.0.5             
     ## [61] knitr_1.52                  BiocIO_1.20.0              
     ## [63] rtracklayer_1.70.1          rlang_1.3.0                
     ## [65] glue_1.8.1                  BiocManager_1.30.27        
     ## [67] jsonlite_2.0.0              R6_2.6.1                   
     ## [69] MatrixGenerics_1.22.0       GenomicAlignments_1.46.0   
-    ## [71] systemfonts_1.3.4           fs_2.1.0
+    ## [71] systemfonts_1.3.5           fs_2.1.0
