@@ -87,3 +87,94 @@ test_that("group_by does not allow unknown columns", {
 
 
 
+
+# ---- regressions in the grouped fast paths --------------------------------
+
+gr_g <- GRanges("chr1", IRanges(1:6, width = 1),
+                x = c(1, 1, 2, 2, 3, 3), score = c(1, 2, 3, 4, 5, 6),
+                a = letters[1:6])
+
+test_that("mutate of a grouping column updates the groups", {
+  g2 <- mutate(group_by(gr_g, x), x = x %% 2)
+  expect_equal(sort(group_keys(g2)$x), c(0, 1))
+  expect_equal(mcols(mutate(g2, m = mean(score)))$m, rep(3.5, 6))
+
+  g10 <- mutate(group_by(gr_g, x), x = x * 10)
+  expect_equal(group_keys(filter(g10, score > 0))$x, c(10, 20, 30))
+  expect_equal(group_keys(dplyr::slice(g10, 1))$x, c(10, 20, 30))
+  expect_equal(as.data.frame(summarise(g10, n = n()))$x, c(10, 20, 30))
+
+  # later expressions in the same call still use the old groups, as in dplyr
+  m <- mutate(group_by(gr_g, x), x = 1, s = sum(score))
+  expect_equal(mcols(m)$s, c(3, 3, 7, 7, 11, 11))
+  expect_equal(nrow(group_keys(m)), 1L)
+
+  # a core grouping column
+  gs <- group_by(gr1, strand)
+  expect_equal(nrow(as.data.frame(summarise(mutate(gs, strand = "+"), n = n()))), 1L)
+})
+
+test_that("NA and NaN keys form groups of their own, as in dplyr", {
+  x <- c(1.5, NA, NaN, 0, NA, 1.5)
+  gr_na <- GRanges("chr1", IRanges(1:6, width = 1), x = x, score = 1:6)
+  g <- group_by(gr_na, x)
+  expect_equal(as.integer(g@group_indices), c(1L, 2L, 3L, 4L, 2L, 1L))
+  expect_equal(start(filter(g, TRUE)), 1:6)
+  expect_equal(start(filter(g, score == max(score))), 3:6)
+  expect_equal(start(dplyr::slice(g, n())), 3:6)
+
+  df <- dplyr::group_by(data.frame(x = x, score = 1:6), x)
+  got <- as.data.frame(summarise(g, n = n(), s = sum(score)))
+  want <- as.data.frame(dplyr::summarise(df, n = dplyr::n(), s = sum(score)))
+  # plyranges sorts keys with order(), which leaves NA before NaN here, and
+  # dplyr puts NaN first: compare with NA, then NaN, last
+  by_key <- function(d) {
+    d <- d[order(is.nan(d$x), is.na(d$x), d$x), ]
+    rownames(d) <- NULL
+    d
+  }
+  expect_equal(by_key(got), by_key(want))
+  expect_equal(mcols(mutate(g, m = mean(score)))$m,
+               dplyr::mutate(df, m = mean(score))$m)
+
+  # several key columns, one of them complex
+  gc <- group_by(GRanges("chr1", IRanges(1:4, width = 1),
+                         z = c(1i, NA, NA, 1i), k = c(NA, NA, 2, NA)), z, k)
+  expect_equal(as.integer(gc@group_indices), c(1L, 2L, 3L, 1L))
+})
+
+test_that("rows with an NA group index are in no group", {
+  # an S4 key column sends group_by() to the DataFrame match() fallback,
+  # which gives NA and NaN doubles an NA group index
+  gr_na <- GRanges("chr1", IRanges(1:6, width = 1),
+                   x = c(1.5, NA, NaN, 0, NA, 1.5), score = 1:6)
+  gr_na$r <- IRanges(rep(1L, 6), width = 1)
+  g <- suppressWarnings(group_by(gr_na, r, x))
+  expect_equal(as.integer(g@group_indices), c(1L, NA, NA, 4L, NA, 1L))
+  # as.data.frame() of the IRanges column warns "'optional' argument was
+  # ignored"
+  expect_equal(start(suppressWarnings(filter(g, score > 0))), c(1L, 4L, 6L))
+  expect_equal(start(suppressWarnings(dplyr::slice(g, 1))), c(1L, 4L))
+  expect_equal(
+    suppressMessages(mcols(mutate(g, m = mean(score)))$m),
+    c(3.5, 4, 3.5)
+  )
+})
+
+test_that("mutate of a grouping column to NULL errors, as in dplyr", {
+  expect_error(mutate(group_by(gr_g, x), x = NULL), "missing")
+})
+
+test_that("a core column mutate regroups ranges grouped by another core column", {
+  gr_e <- GRanges("chr1", IRanges(c(1, 5, 9), width = c(4, 4, 2)), k = 1:3)
+  out <- mutate(group_by(gr_e, end), width = 10)
+  expect_equal(group_keys(out)$end, c(10L, 14L, 18L))
+  expect_equal(as.data.frame(summarise(out, n = n()))$end, c(10L, 14L, 18L))
+
+  out <- mutate(group_by(gr_e, width), start = 1)
+  expect_equal(group_keys(out)$width, sort(unique(width(out))))
+
+  # a metadata grouping column keeps its groups
+  out <- mutate(group_by(gr_e, k), width = 10)
+  expect_equal(group_keys(out)$k, 1:3)
+})

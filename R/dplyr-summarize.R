@@ -91,7 +91,39 @@ summarise.GroupedGenomicRanges <- function(.data, ...) {
   dots <- set_dots_named(...)
   md <- .data@group_keys
   res <- cbind(md, summarize_rng(.data, dots))
-  res[order(res[, group_vars(.data)]), ]
+  gvars <- group_vars(.data)
+  o <- key_order(res[, gvars, drop = FALSE])
+  if (is.null(o)) o <- order(res[, gvars])
+  res[o, ]
+}
+
+# The order of the rows of `keys`, a DataFrame of grouping columns, that
+# order() gives, found with a radix sort.  A radix sort orders strings by
+# their bytes and order() by the locale's collation, so the radix order is
+# kept only when each row's keys are strictly greater, under `<` (which
+# collates as order() does), than the keys of the row before it: then it is
+# the only sorted order.  NULL when that check fails or a column is not a
+# plain character, numeric or logical vector, a factor or an Rle of one, so
+# the caller sorts with order().
+key_order <- function(keys) {
+  cols <- lapply(as.list(keys), function(col) {
+    if (is(col, "Rle")) col <- S4Vectors::decode(col)
+    if (is.factor(col)) col <- as.integer(col)
+    if ((is.character(col) || is.numeric(col) || is.logical(col)) &&
+        !is.object(col)) col
+  })
+  if (any(vapply(cols, is.null, logical(1)))) return(NULL)
+  o <- do.call(order, c(unname(cols), method = "radix"))
+  pairs <- seq_len(max(length(o) - 1L, 0L))
+  for (col in cols) {
+    a <- col[o[pairs]]
+    b <- col[o[pairs + 1L]]
+    lt <- a < b
+    if (anyNA(lt) || any(!lt & a > b)) return(NULL)
+    pairs <- pairs[!lt]
+    if (length(pairs) == 0L) return(o)
+  }
+  NULL
 }
 
 #' @method summarise GroupedIntegerRanges

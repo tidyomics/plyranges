@@ -74,10 +74,40 @@ new_grouping <- function(rng,  ..., target = "GroupedGenomicRanges") {
   
   group_df <- select(rng, !!!rlang::syms(names(new_groups)), .drop_ranges = TRUE)
   
-  unique <- BiocGenerics::unique(group_df)
-  inx <- Rle(BiocGenerics::match(group_df, unique))
-  n <- nrow(unique)
-  new(target, rng, unique, inx, n)
+  ids <- group_ids(group_df)
+  if (is.null(ids)) {
+    # DataFrame match() gives NA, not a group, to NA and NaN doubles: verbs
+    # leave rows with an NA group index out of every group
+    unique <- BiocGenerics::unique(group_df)
+    ids <- BiocGenerics::match(group_df, unique)
+  } else {
+    unique <- group_df[which(!duplicated(ids)), , drop = FALSE]
+  }
+  new(target, rng, unique, Rle(ids), nrow(unique))
+}
+
+# Group id of each row of a DataFrame of grouping columns: groups are numbered
+# by the row where they first appear.  Each column is coded by hashing, with
+# match(), and the codes of several columns are combined pairwise.  NULL when
+# a column is not an atomic vector or an Rle of one, so the caller falls back
+# to DataFrame unique() and match().
+group_ids <- function(group_df) {
+  ids <- NULL
+  for (col in as.list(group_df)) {
+    if (is(col, "Rle")) col <- S4Vectors::decode(col)
+    if (!is.atomic(col) || isS4(col)) return(NULL)
+    # match() gives NA and NaN groups of their own, as dplyr does
+    code <- match(col, unique(col))
+    if (is.null(ids)) {
+      ids <- code
+      next
+    }
+    nc <- max(code, 0L)
+    if (as.double(max(ids, 0L)) * nc >= 2^53) return(NULL)
+    key <- (ids - 1) * nc + code
+    ids <- match(key, unique(key))
+  }
+  ids
 }
 
 # --- GroupedIntegerRanges ---
