@@ -135,7 +135,6 @@ overlap_distance <- function(left, right, ignore.strand = FALSE, ...) {
 }
 
 #' @importFrom S4Vectors queryLength decode
-#' @importFrom Seqinfo seqlevels seqlevels<-
 #' @rdname overlap-joins
 #' @export
 join_overlap_left <- function(x, y, maxgap, minoverlap, suffix = c(".x", ".y"), distance) {
