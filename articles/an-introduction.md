@@ -953,7 +953,7 @@ sessionInfo()
     ##  [3] rjson_0.2.23                xfun_0.63                  
     ##  [5] bslib_0.12.0                htmlwidgets_1.6.4          
     ##  [7] Biobase_2.70.0              lattice_0.23-1             
-    ##  [9] vctrs_0.7.3                 tools_4.5.2                
+    ##  [9] vctrs_0.7.4                 tools_4.5.2                
     ## [11] bitops_1.1-0                curl_8.2.0                 
     ## [13] parallel_4.5.2              tibble_3.3.1               
     ## [15] pkgconfig_2.0.3             Matrix_1.7-7               
@@ -984,4 +984,4 @@ sessionInfo()
     ## [65] glue_1.8.1                  BiocManager_1.30.27        
     ## [67] jsonlite_2.0.0              R6_2.6.1                   
     ## [69] MatrixGenerics_1.22.0       GenomicAlignments_1.46.0   
-    ## [71] systemfonts_1.3.5           fs_2.1.0
+    ## [71] systemfonts_1.3.6           fs_2.1.0

@@ -49,6 +49,36 @@
   dropped them, and
   [`summarise()`](https://dplyr.tidyverse.org/reference/summarise.html)
   gave wrong counts.
+- [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
+  and its variants now accept `List` and `XStringSet` metadata columns
+  on the right, for example `CharacterList`, `DNAStringSet`,
+  `GRangesList` and `SplitDataFrameList`. Ranges without an overlap get
+  an empty element in these columns. Before, the join stopped with
+  “subscript contains NAs”
+  ([\#91](https://github.com/tidyomics/plyranges/issues/91)).
+- [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
+  and its variants now accept nested `DataFrame` and `data.frame`
+  metadata columns on the right. Ranges without an overlap get a row of
+  `NA` values in these columns.
+- If all ranges overlap,
+  [`join_overlap_left()`](https://tidyomics.github.io/plyranges/reference/overlap-joins.md)
+  now keeps the levels of factor `Rle` columns on the right. If a column
+  cannot hold missing values, the error message now names the column.
+- If a metadata column named `distance` exists on only one side,
+  `join_overlap_left(distance = TRUE)` now stops with an error. Before,
+  it overwrote that column or stopped with an unclear error. If both
+  sides have one, the suffixes rename them as usual.
+- `join_overlap_left(distance = TRUE)` on `IRanges` now adds the
+  distance column. Before, it ignored the argument.
+- [`mutate()`](https://dplyr.tidyverse.org/reference/mutate.html) now
+  keeps a base list value as one list column. Before, it split the list
+  into several columns or recycled its first element
+  ([\#91](https://github.com/tidyomics/plyranges/issues/91)).
+- If some ranges have no overlap, `join_overlap_left(distance = TRUE)`
+  and `join_overlap_left_directed(distance = TRUE)` now keep the types
+  of the right metadata columns. Before, the columns of these ranges
+  were out of order, and values changed type, for example from integer
+  to character.
 
 ## plyranges 1.35.1
 

@@ -306,7 +306,7 @@ sessionInfo()
     ##  [1] SummarizedExperiment_1.40.0 rjson_0.2.23               
     ##  [3] xfun_0.63                   bslib_0.12.0               
     ##  [5] htmlwidgets_1.6.4           Biobase_2.70.0             
-    ##  [7] lattice_0.23-1              vctrs_0.7.3                
+    ##  [7] lattice_0.23-1              vctrs_0.7.4                
     ##  [9] tools_4.5.2                 bitops_1.1-0               
     ## [11] curl_8.2.0                  parallel_4.5.2             
     ## [13] tibble_3.3.1                pkgconfig_2.0.3            
@@ -335,4 +335,4 @@ sessionInfo()
     ## [59] glue_1.8.1                  BiocManager_1.30.27        
     ## [61] jsonlite_2.0.0              R6_2.6.1                   
     ## [63] MatrixGenerics_1.22.0       GenomicAlignments_1.46.0   
-    ## [65] systemfonts_1.3.5           fs_2.1.0
+    ## [65] systemfonts_1.3.6           fs_2.1.0
