@@ -21,8 +21,41 @@ test_that("no selection returns the same object", {
 })
 
 test_that("dropping core parts throws an error...", {
-  expect_error(select(ir0, start))
-  expect_error(select(gr0, start))
+  core <- "plyranges_error_select_core"
+  expect_error(select(ir0, start), "core range column `start`", class = core)
+  expect_error(select(gr0, start), "core range column `start`", class = core)
+  expect_error(select(gr1, gc, strand), "core range column `strand`",
+               class = core)
+  expect_error(select(group_by(gr1, score), width),
+               "core range column `width`", class = core)
+  expect_error(select(group_by(ir1, score), end),
+               "core range column `end`", class = core)
+})
+
+test_that("selecting a missing column names that column (#99)", {
+  oob <- "vctrs_error_subscript_oob"
+  msg <- "Column `nope` doesn't exist"
+  expect_error(select(ir1, nope), msg, class = oob)
+  expect_error(select(gr1, nope), msg, class = oob)
+  # objects without metadata columns
+  expect_error(select(ir0, nope), msg, class = oob)
+  expect_error(select(gr0, nope), msg, class = oob)
+  expect_error(select(gr1, nope, .drop_ranges = TRUE), msg, class = oob)
+  expect_error(select(group_by(gr1, score), nope), msg, class = oob)
+  expect_error(select(group_by(ir1, score), nope), msg, class = oob)
+  # positions count metadata columns only
+  expect_error(select(gr1, 5), "Location 5 doesn't exist", class = oob)
+})
+
+test_that("select errors report the select() call, not the helper", {
+  call_fn <- function(expr) {
+    err <- tryCatch(expr, error = identity)
+    as.character(conditionCall(err)[[1]])
+  }
+  expect_identical(call_fn(select(gr1, nope)), "select")
+  expect_identical(call_fn(select(gr1, start)), "select")
+  expect_identical(call_fn(select(gr1, nope, .drop_ranges = TRUE)), "select")
+  expect_identical(call_fn(select(group_by(gr1, score), nope)), "select")
 })
 
 test_that("...unless allowing to drop ranges", {
@@ -64,3 +97,23 @@ test_that("dropping everything sets mcols slot to empty", {
   expect_equivalent(ir4, IRanges(ir1))
 })
 
+
+test_that("select works on grouped ranges", {
+  # select.DelegatingGenomicRanges passed its quosures as one list argument,
+  # which tidyselect rejected, so every grouped select failed.
+  grg <- group_by(gr1, score)
+  res <- select(grg, gc)
+  expect_s4_class(res, "GroupedGenomicRanges")
+  expect_identical(names(mcols(res)), "gc")
+  expect_identical(mcols(res)$gc, mcols(gr1)$gc)
+  expect_identical(names(mcols(select(grg, -counts))), c("score", "gc"))
+
+  irg <- group_by(ir1, score)
+  res <- select(irg, counts)
+  expect_s4_class(res, "GroupedIntegerRanges")
+  expect_identical(mcols(res)$counts, mcols(ir1)$counts)
+
+  res <- select(grg, start, gc, .drop_ranges = TRUE)
+  expect_s4_class(res, "DataFrame")
+  expect_identical(names(res), c("start", "gc"))
+})

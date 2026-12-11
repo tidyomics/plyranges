@@ -33,7 +33,7 @@ Imports:
   methods,
   rlang (>= 0.2.0), 
   magrittr,
-  tidyselect (>= 1.0.0),
+  tidyselect (>= 1.2.0),
   rtracklayer,
   GenomicAlignments,
   Seqinfo,

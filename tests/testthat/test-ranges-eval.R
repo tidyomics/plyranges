@@ -27,7 +27,7 @@ test_that("summarise reads a function-named mcols column", {
 test_that("select can pick a function-named mcols column", {
   # select_rng uses parallelVectorNames() to identify the core slots; the
   # S4Vectors #140 made it include mcols names, so selecting a
-  # metadata column errored with "Cannot select/rename the following columns".
+  # metadata column errored as if it were a core column.
   expect_identical(mcols(gr_gc %>% select(gc))$gc, mcols(gr_gc)$gc)
   expect_identical(names(mcols(gr_gc %>% select(gc))), "gc")
   # negative selection and .drop_ranges paths

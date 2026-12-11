@@ -1,9 +1,11 @@
 select_rng <- function(.data, .drop_ranges, ...) {
-  
+  # Report errors from the select() method, not from this helper.
+  call <- rlang::caller_env()
   var_names <- tbl_vars(.data)
   names(var_names) <- var_names
   if (.drop_ranges) {
-    pos <- tidyselect::eval_select(rlang::expr(c(...)), var_names)
+    pos <- tidyselect::eval_select(rlang::expr(c(...)), var_names,
+                                   error_call = call)
     
     .env <- overscope_ranges(.data)
     
@@ -15,14 +17,23 @@ select_rng <- function(.data, .drop_ranges, ...) {
     core <- S4Vectors::parallelVectorNames(.data)
     var_names <- var_names[!(var_names %in% core)]
 
-    
-    pos <- try(tidyselect::eval_select(rlang::expr(c(...)), var_names),
-               silent = TRUE)
-    
-    if (is(pos, "try-error") || !length(var_names)) {
-      invalid_cols <- paste(core, collapse = ", ")
-      stop(paste0("Cannot select/rename the following columns: ",invalid_cols))
-    }
+    pos <- withCallingHandlers(
+      tidyselect::eval_select(rlang::expr(c(...)), var_names,
+                              error_call = call),
+      vctrs_error_subscript_oob = function(cnd) {
+        # tidyselect reports the first missing name in `i`. If that name is
+        # a core column, say so. Otherwise keep tidyselect's own error.
+        if (is.character(cnd$i) && cnd$i %in% core) {
+          rlang::abort(
+            c(paste0("Can't select core range column `", cnd$i, "`."),
+              i = paste("Core columns are always kept.",
+                        "Use `.drop_ranges = TRUE` to return a DataFrame.")),
+            class = "plyranges_error_select_core",
+            call = call
+          )
+        }
+      }
+    )
   }
   
   mcols(.data) <- mcols(.data)[ , pos, drop = FALSE]
@@ -79,7 +90,7 @@ select.DelegatingGenomicRanges <- function(.data, ..., .drop_ranges = FALSE) {
   }
 
   delegate <- .data@delegate
-  delegate <- select_rng(delegate, .drop_ranges,  dots)
+  delegate <- rlang::inject(select_rng(delegate, .drop_ranges, !!!dots))
   if (.drop_ranges) {
     return(delegate)
   } else {
