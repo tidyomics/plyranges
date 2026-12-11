@@ -280,3 +280,103 @@ test_that("outer join returns correct results", {
   
   
 })
+
+test_that("outer join fills S4 list columns with empty elements (#91)", {
+  x <- GRanges(c("chr1:1-10", "chr1:21-30", "chr1:50-60"))
+  y <- GRanges("chr1:25-30")
+  y$letter <- CharacterList("a")
+  y$n <- IntegerList(1:2)
+
+  target <- join_overlap_left(x, y)
+  expect_s4_class(target$letter, "CharacterList")
+  expect_identical(as.list(target$letter),
+                   list(character(0), "a", character(0)))
+  expect_identical(as.list(target$n), list(integer(0), 1:2, integer(0)))
+  expect_identical(granges(target), x)
+
+  target <- join_overlap_left_directed(x, y)
+  expect_identical(lengths(target$letter), c(0L, 1L, 0L))
+
+  # every range on the left has an overlap
+  target <- join_overlap_left(x[2], y)
+  expect_identical(target$letter, y$letter)
+
+  # no overlaps at all
+  target <- join_overlap_left(x[1], y)
+  expect_identical(lengths(target$letter), 0L)
+
+  # IRanges
+  ir <- ranges(y)
+  mcols(ir) <- DataFrame(letter = CharacterList("a"))
+  target <- join_overlap_left(ranges(x), ir)
+  expect_identical(lengths(mcols(target)$letter), c(0L, 1L, 0L))
+})
+
+test_that("outer join fills XStringSet columns with empty strings (#91)", {
+  skip_if_not_installed("Biostrings")
+  x <- GRanges(c("chr1:1-10", "chr1:21-30"))
+  y <- GRanges("chr1:25-30")
+  y$seq <- Biostrings::DNAStringSet("ACGT")
+
+  target <- join_overlap_left(x, y)
+  expect_s4_class(target$seq, "DNAStringSet")
+  expect_identical(as.character(target$seq), c("", "ACGT"))
+})
+
+test_that("outer join fills nested and data frame list columns (#91)", {
+  x <- GRanges(c("chr1:1-10", "chr1:21-30", "chr1:50-60"))
+  y <- GRanges("chr1:25-30")
+  y$df <- SplitDataFrameList(list(DataFrame(a = 1:2, b = c("u", "v"))))
+  y$nest <- DataFrame(a = 1L, b = "z")
+  y$base_df <- data.frame(a = 2L)
+  y$grl <- GRangesList(GRanges("chr2:1-5"))
+
+  target <- join_overlap_left(x, y)
+  expect_identical(granges(target), x)
+  expect_s4_class(target$df, "SplitDataFrameList")
+  expect_identical(lengths(target$df), c(0L, 2L, 0L))
+  expect_identical(target$df[[2]], y$df[[1]])
+
+  expect_s4_class(target$nest, "DataFrame")
+  expect_identical(target$nest$a, c(NA, 1L, NA))
+  expect_identical(target$nest$b, c(NA, "z", NA))
+
+  expect_identical(target$base_df$a, c(NA, 2L, NA))
+  expect_identical(lengths(target$grl), c(0L, 1L, 0L))
+})
+
+test_that("outer join keeps factor levels, Rle, and range columns (#91)", {
+  x <- GRanges(c("chr1:1-10", "chr1:21-30"))
+  y <- GRanges("chr1:25-30")
+  y$f <- factor("b", levels = c("a", "b"))
+  y$r <- Rle(factor("b", levels = c("a", "b")))
+  y$ir <- IRanges(5, 9)
+
+  target <- join_overlap_left(x, y)
+  expect_identical(levels(target$f), c("a", "b"))
+  expect_identical(as.character(target$f), c(NA, "b"))
+  expect_s4_class(target$r, "Rle")
+  expect_identical(levels(target$r), c("a", "b"))
+  expect_identical(width(target$ir), c(0L, 5L))
+
+  # every range on the left has an overlap, so no rows need filling
+  target <- join_overlap_left(x[2], y)
+  expect_identical(levels(target$r), c("a", "b"))
+})
+
+test_that("outer join names the column it cannot fill", {
+  setClass("plyrangesNoNA", contains = "Vector",
+           representation(v = "integer"), where = environment())
+  setMethod("length", "plyrangesNoNA", function(x) length(x@v),
+            where = environment())
+  setMethod("extractROWS", c("plyrangesNoNA", "ANY"), function(x, i) {
+    i <- normalizeSingleBracketSubscript(i, x, allow.NAs = TRUE)
+    if (anyNA(i)) stop("no NA here")
+    initialize(x, v = x@v[i])
+  }, where = environment())
+
+  x <- GRanges(c("chr1:1-10", "chr1:21-30"))
+  y <- GRanges("chr1:25-30")
+  mcols(y)$odd <- new("plyrangesNoNA", v = 1L)
+  expect_error(join_overlap_left(x, y), "metadata column 'odd'.*no NA here")
+})

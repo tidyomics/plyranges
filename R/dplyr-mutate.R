@@ -14,19 +14,15 @@ mutate_mcols <- function(.data, .mutated) {
   .mutated <- .mutated[only_mcols]
   update_cols <- all_cols[only_mcols]
 
-  matches_mcols <- match(update_cols, names(mcols(.data)))
-  idx_mcols <- !is.na(matches_mcols)
-
-  if (any(idx_mcols)) {
-    mcols(.data)[matches_mcols[idx_mcols]] <- .mutated[idx_mcols]
+  # Assign column by column with [[<-. Both `[<-` and DataFrame() split a
+  # base list value into several columns (issue #91).
+  if (length(update_cols) == 0L) return(.data)
+  mc <- mcols(.data)
+  if (is.null(mc)) mc <- S4Vectors::make_zero_col_DFrame(length(.data))
+  for (i in seq_along(update_cols)) {
+    mc[[update_cols[i]]] <- .mutated[[i]]
   }
-
-  if (!all(idx_mcols)) {
-    mcol_list <- c(as.list(mcols(.data)), .mutated[!idx_mcols])
-    nm <- names(mcol_list)
-    mcols(.data) <- S4Vectors::DataFrame(mcol_list)
-    names(mcols(.data)) <- nm
-  }
+  mcols(.data) <- mc
   .data
 }
 
