@@ -2,6 +2,19 @@
 
 ## plyranges 1.35.2
 
+- [`select()`](https://dplyr.tidyverse.org/reference/select.html) gives
+  clearer errors
+  ([\#99](https://github.com/tidyomics/plyranges/issues/99)). A column
+  that does not exist gives tidyselect’s message, which names that
+  column. A core range column, such as `start` or `strand`, gives a
+  message that names only that column and suggests
+  `.drop_ranges = TRUE`. Before, all of these errors listed every core
+  column. plyranges now needs tidyselect 1.2.0 or later.
+
+- [`select()`](https://dplyr.tidyverse.org/reference/select.html) on
+  grouped ranges works again. Before, it stopped with an error for every
+  column.
+
 - grouped
   [`group_by()`](https://dplyr.tidyverse.org/reference/group_by.html),
   [`filter()`](https://dplyr.tidyverse.org/reference/filter.html) and
