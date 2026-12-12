@@ -1,0 +1,50 @@
+# Check that R code follows the Bioconductor style set in air.toml.
+#
+# Derived from
+# https://github.com/posit-dev/setup-air/blob/main/examples/format-check.yaml
+# with a read-only token, no persisted checkout credentials, a pinned air
+# version, and an extra step for the R chunks in the vignettes.
+#
+# To fix a failure, run `air format .` and
+# `python3 .github/scripts/air_rmd.py vignettes/*.Rmd` (or
+# `pre-commit run --all-files`), then commit the result.
+
+name: format-check
+
+on:
+  push:
+    branches: [devel, 'RELEASE_*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  format-check:
+    name: format-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Keep in step with the air revs in .pre-commit-config.yaml.
+      - name: Install air
+        uses: posit-dev/setup-air@v1.0.3
+        with:
+          version: "0.13.0"
+
+      # Advisory until the one-time reformat lands: remove continue-on-error
+      # from both check steps then.
+      - name: Check R files
+        continue-on-error: true
+        run: air format . --check
+
+      # air does not format R Markdown, so format the R chunks with the helper
+      # and fail if that changed anything.
+      - name: Check Rmd chunks
+        continue-on-error: true
+        run: |
+          python3 .github/scripts/air_rmd.py vignettes/*.Rmd
+          git diff --exit-code -- vignettes

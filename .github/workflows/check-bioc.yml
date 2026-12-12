@@ -1,121 +1,157 @@
-## Read more about GitHub actions the features of this GitHub Actions workflow
-## at https://lcolladotor.github.io/biocthis/articles/biocthis.html#use_bioc_github_action
+## R CMD check and BiocCheck for plyranges on the Bioconductor platforms.
 ##
-## For more details, check the biocthis developer notes vignette at
-## https://lcolladotor.github.io/biocthis/articles/biocthis_dev_notes.html
+## Derived from the biocthis workflow
+## (https://lcolladotor.github.io/biocthis/articles/biocthis.html#use_bioc_github_action)
+## by way of sa-lee/fluentGenomics, with these changes:
+## * Linux runs in the Bioconductor docker image; macOS and Windows use r-lib
+##   setup-r.
+## * The token is read-only everywhere except the pkgdown job, which runs
+##   only on pushes to devel.
+## * Every action is locked to a commit in .github/workflows/actions.lock.
+##   After you change a `uses:` line, run `gh actions-lock` and commit the
+##   lockfile.
 ##
-## You can add this workflow to other packages using:
-## > biocthis::use_bioc_github_action()
+## Following the Bioconductor git workflow
+## (https://contributions.bioconductor.org/git-version-control.html):
+## * pushes/PRs to devel are checked against Bioconductor devel only
+## * pushes/PRs to a RELEASE_X_Y branch are checked against that release only
 ##
-## Using GitHub Actions exposes you to many details about how R packages are
-## compiled and installed in several operating system.s
-### If you need help, please follow the steps listed at
-## https://github.com/r-lib/actions#where-to-find-help
-##
-## If you found an issue specific to biocthis's GHA workflow, please report it
-## with the information that will make it easier for others to help you.
-## Thank you!
-
-## Acronyms:
-## * GHA: GitHub Action
-## * OS: operating system
-
-on:
-  push:
-    branches: [devel]
-  pull_request:
-    branches: [devel]
+## To skip the package cache, put "/nocache" in the commit message.
+## To clear every cache, bump cache-version below.
 
 name: R-CMD-check-bioc
 
-## These environment variables control whether to run GHA code later on that is
-## specific to testthat, covr, and pkgdown.
-##
-## If you need to clear the cache of packages, update the number inside
-## cache-version as discussed at https://github.com/r-lib/actions/issues/86.
-## Note that you can always run a GHA test without the cache by using the word
-## "/nocache" in the commit message.
+on:
+  push:
+    branches: [devel, 'RELEASE_*']
+  pull_request:
+    branches: [devel, 'RELEASE_*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+## Cancel superseded runs on a PR. Pushes to devel always finish, so the
+## pkgdown deploy is never cut off.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   has_testthat: 'true'
-  run_covr: 'false'
-  run_pkgdown: 'true'
-  has_RUnit: 'false'
-  cache-version: 'cache-v2'
-  run_docker: 'false'
+  cache-version: 'cache-v3'
 
 jobs:
+  ## Pick the Bioconductor version from the target branch. For a PR this is
+  ## the base branch, for a push it is the pushed branch. RELEASE_3_24 maps to
+  ## Bioconductor 3.24, the RELEASE_3_24 docker image and R release; anything
+  ## else is Bioconductor devel on R devel. BiocManager resolves "devel" to the
+  ## current devel version, so this never needs bumping at release time.
+  define-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      config: ${{ steps.set.outputs.config }}
+    steps:
+      - id: set
+        run: |
+          branch="${GITHUB_BASE_REF:-$GITHUB_REF_NAME}"
+          if [[ "$branch" =~ ^RELEASE_([0-9]+)_([0-9]+)$ ]]; then
+            bioc="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            r="release"
+            image="bioconductor/bioconductor_docker:$branch"
+          else
+            bioc="devel"
+            r="devel"
+            image="bioconductor/bioconductor_docker:devel"
+          fi
+          config=$(jq -cn --arg bioc "$bioc" --arg r "$r" --arg image "$image" '[
+            {os: "ubuntu-latest",  r: $r, bioc: $bioc, cont: $image},
+            {os: "macos-latest",   r: $r, bioc: $bioc, cont: null},
+            {os: "windows-latest", r: $r, bioc: $bioc, cont: null}
+          ]')
+          echo "config=$config" >> "$GITHUB_OUTPUT"
+
   build-check:
+    needs: define-matrix
     runs-on: ${{ matrix.config.os }}
-    name: ${{ matrix.config.os }} (${{ matrix.config.r }})
+    name: ${{ matrix.config.os }} (bioc ${{ matrix.config.bioc }})
     container: ${{ matrix.config.cont }}
-    ## Environment variables unique to this job.
 
     strategy:
       fail-fast: false
       matrix:
-        config:
-          - { os: ubuntu-latest, r: '4.5', bioc: '3.22', cont: "bioconductor/bioconductor_docker:RELEASE_3_22", rspm: "https://packagemanager.rstudio.com/cran/__linux__/focal/latest" }
+        config: ${{ fromJSON(needs.define-matrix.outputs.config) }}
+
     env:
       R_REMOTES_NO_ERRORS_FROM_WARNINGS: true
-      RSPM: ${{ matrix.config.rspm }}
       NOT_CRAN: true
       TZ: UTC
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+      BIOC_VERSION: ${{ matrix.config.bioc }}
 
     steps:
-
-      ## Set the R library to the directory matching the
-      ## R packages cache step further below when running on Docker (Linux).
-      - name: Set R Library home on Linux
+      ## Point the R library at the directory that the Linux cache step saves.
+      - name: Set R library home on Linux
         if: runner.os == 'Linux'
         run: |
           mkdir /__w/_temp/Library
           echo ".libPaths('/__w/_temp/Library')" > ~/.Rprofile
 
-      - name: work around permission issue
+      - name: Mark the checkout as safe for git on Linux
+        if: runner.os == 'Linux'
         run: git config --global --add safe.directory /__w/plyranges/plyranges
 
-      ## Most of these steps are the same as the ones in
-      ## https://github.com/r-lib/actions/blob/master/examples/check-standard.yaml
-      ## If they update their steps, we will also need to update ours.
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
-      ## R is already included in the Bioconductor docker images
-      - name: Setup R from r-lib
+      ## R and pandoc are already in the Bioconductor docker image.
+      - name: Setup R
         if: runner.os != 'Linux'
-        uses: r-lib/actions/setup-r@v2
+        uses: r-lib/actions/setup-r@v2.14.0
         with:
           r-version: ${{ matrix.config.r }}
 
-      ## pandoc is already included in the Bioconductor docker images
-      - name: Setup pandoc from r-lib
+      - name: Setup pandoc
         if: runner.os != 'Linux'
-        uses: r-lib/actions/setup-pandoc@v2
+        uses: r-lib/actions/setup-pandoc@v2.14.0
 
       - name: Query dependencies
         run: |
-          install.packages('remotes')
-          remotes::install_github("r-lib/remotes")
+          install.packages("remotes")
           saveRDS(remotes::dev_package_deps(dependencies = TRUE), ".github/depends.Rds", version = 2)
         shell: Rscript {0}
 
+      ## The "devel" label does not change when R-devel moves to a new minor
+      ## version, so key the caches on the actual R x.y too. Otherwise packages
+      ## built for the old R could be restored into the new one.
+      - name: Record R version for cache key
+        id: rver
+        run: |
+          cat(sprintf("v=%s\n", as.character(getRversion()[, 1:2])), file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
+        shell: Rscript {0}
+
+      ## zizmor flags cache-poisoning because this workflow also deploys the
+      ## pkgdown site. GitHub scopes caches to the branch that wrote them, so a
+      ## PR cannot write a cache that a devel run restores. The caches hold
+      ## only R packages from CRAN and Bioconductor.
       - name: Cache R packages
         if: "!contains(github.event.head_commit.message, '/nocache') && runner.os != 'Linux'"
-        uses: actions/cache@v4
+        uses: actions/cache@v6.1.0 # zizmor: ignore[cache-poisoning]
         with:
           path: ${{ env.R_LIBS_USER }}
-          key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-RELEASE_3_18-r-4.3-${{ hashFiles('.github/depends.Rds') }}
-          restore-keys: ${{ env.cache-version }}-${{ runner.os }}-biocversion-RELEASE_3_18-r-4.3-
+          key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
+          restore-keys: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-
 
+      ## Steps run inside the container, so the path must be the container path
+      ## that "Set R library home on Linux" points .libPaths() at.
       - name: Cache R packages on Linux
-        if: "!contains(github.event.head_commit.message, '/nocache') && runner.os == 'Linux' "
-        uses: actions/cache@v4
+        if: "!contains(github.event.head_commit.message, '/nocache') && runner.os == 'Linux'"
+        uses: actions/cache@v6.1.0 # zizmor: ignore[cache-poisoning]
         with:
-          path: /home/runner/work/_temp/Library
-          key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-RELEASE_3_18-r-4.3-${{ hashFiles('.github/depends.Rds') }}
-          restore-keys: ${{ env.cache-version }}-${{ runner.os }}-biocversion-RELEASE_3_18-r-4.3-
+          path: /__w/_temp/Library
+          key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
+          restore-keys: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-
 
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
@@ -124,84 +160,37 @@ jobs:
           echo $sysreqs
           sudo -s eval "$sysreqs"
 
-      - name: Install macOS system dependencies
-        if: matrix.config.os == 'macOS-latest'
-        run: |
-          ## Enable installing XML from source if needed
-          brew install libxml2
-          echo "XML_CONFIG=/usr/local/opt/libxml2/bin/xml2-config" >> $GITHUB_ENV
-
-          ## Required to install magick as noted at
-          ## https://github.com/r-lib/usethis/commit/f1f1e0d10c1ebc75fd4c18fa7e2de4551fd9978f#diff-9bfee71065492f63457918efcd912cf2
-          brew install imagemagick@6
-
-          ## For textshaping, required by ragg, and required by pkgdown
-          brew install harfbuzz fribidi
-
-          ## For installing usethis's dependency gert
-          brew install libgit2
-
-      - name: Install Windows system dependencies
-        if: runner.os == 'Windows'
-        run: |
-          ## Edit below if you have any Windows system dependencies
-        shell: Rscript {0}
-
       - name: Install BiocManager
         run: |
-          message(paste('****', Sys.time(), 'installing BiocManager ****'))
           remotes::install_cran("BiocManager")
         shell: Rscript {0}
 
+      ## update = FALSE: on Windows with R devel, the update pass fails with
+      ## "av.src[pkg.bin, "Version"]: subscript out of bounds" when a binary
+      ## index lists a package that the source index lacks. The dependency
+      ## passes below upgrade packages anyway.
       - name: Set BiocVersion
         run: |
-          BiocManager::install(version = "${{ matrix.config.bioc }}", ask = FALSE)
+          BiocManager::install(version = Sys.getenv("BIOC_VERSION"), ask = FALSE, update = FALSE)
         shell: Rscript {0}
 
+      ## Install the dependencies in two passes, to work around the issues at
+      ## https://stat.ethz.ch/pipermail/bioc-release/2020-April/016675.html
+      ## https://github.com/r-lib/remotes/issues/296
       - name: Install dependencies pass 1
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ## Try installing the package dependencies in steps. First the local
-          ## dependencies, then any remaining dependencies to avoid the
-          ## issues described at
-          ## https://stat.ethz.ch/pipermail/bioc-release/2020-April/016675.html
-          ## https://github.com/r-lib/remotes/issues/296
-          ## Ideally, all dependencies should get installed in the first pass.
-
-          ## Pass #1 at installing dependencies
-          message(paste('****', Sys.time(), 'pass number 1 at installing dependencies: local dependencies ****'))
           remotes::install_local(dependencies = TRUE, repos = BiocManager::repositories(), build_vignettes = FALSE, upgrade = TRUE)
         continue-on-error: true
         shell: Rscript {0}
 
       - name: Install dependencies pass 2
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          ## Pass #2 at installing dependencies
-          message(paste('****', Sys.time(), 'pass number 2 at installing dependencies: any remaining dependencies ****'))
           remotes::install_local(dependencies = TRUE, repos = BiocManager::repositories(), build_vignettes = FALSE, upgrade = TRUE)
-
-          ## For running the checks
-          message(paste('****', Sys.time(), 'installing rcmdcheck and BiocCheck ****'))
-          remotes::install_cran("rcmdcheck")
-          # BiocManager::install("BiocCheck")
-        shell: Rscript {0}
-
-      - name: Install BiocGenerics
-        if:  env.has_RUnit == 'true'
-        run: |
-          ## Install BiocGenerics
-          BiocManager::install("BiocGenerics")
-        shell: Rscript {0}
-
-      - name: Install covr
-        if: github.ref == 'refs/heads/devel' && env.run_covr == 'true' && runner.os == 'Linux'
-        run: |
-          remotes::install_cran("covr")
-        shell: Rscript {0}
-
-      - name: Install pkgdown
-        if: github.ref == 'refs/heads/devel' && env.run_pkgdown == 'true' && runner.os == 'Linux'
-        run: |
-          remotes::install_cran("pkgdown")
+          remotes::install_cran(c("rcmdcheck", "sessioninfo"))
         shell: Rscript {0}
 
       - name: Session info
@@ -223,62 +212,111 @@ jobs:
           )
         shell: Rscript {0}
 
-      ## Might need an to add this to the if:  && runner.os == 'Linux'
       - name: Reveal testthat details
-        if:  env.has_testthat == 'true'
+        if: env.has_testthat == 'true'
         run: find . -name testthat.Rout -exec cat '{}' ';'
+        shell: bash
 
-      - name: Run RUnit tests
-        if:  env.has_RUnit == 'true'
+      ## BiocCheck is advisory: Bioconductor only enforces it at submission, and
+      ## the nightly builds run R CMD check. It is installed here rather than
+      ## with the dependencies so that neither a failed install nor BiocCheck
+      ## errors fail the job; they mark this step red.
+      - name: Run BiocCheck
+        continue-on-error: true
         run: |
-          BiocGenerics:::testPackage()
+          BiocManager::install("BiocCheck", ask = FALSE, update = FALSE)
+          BiocCheck::BiocCheck(
+              dir("check", "tar.gz$", full.names = TRUE),
+              `quit-with-status` = TRUE,
+              `no-check-R-ver` = TRUE,
+              `no-check-bioc-help` = TRUE
+          )
         shell: Rscript {0}
 
-      # - name: Run BiocCheck
-      #   run: |
-      #     BiocCheck::BiocCheck(
-      #         dir('check', 'tar.gz$', full.names = TRUE),
-      #         `quit-with-status` = TRUE,
-      #         `no-check-R-ver` = TRUE,
-      #         `no-check-bioc-help` = TRUE
-      #     )
-      #   shell: Rscript {0}
+      ## Keep the BiocCheck report (check/<pkg>.BiocCheck) whether or not it
+      ## found problems, since a continue-on-error step never trips failure().
+      - name: Upload BiocCheck results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-BiocCheck
+          path: check/*.BiocCheck
+          if-no-files-found: warn
 
-      - name: Test coverage
-        if: github.ref == 'refs/heads/devel' && env.run_covr == 'true' && runner.os == 'Linux'
+      - name: Upload check results
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-results
+          path: check
+
+  ## Build and deploy the pkgdown site to the gh-pages branch. This is the only
+  ## job with a token that can write, and it runs only on pushes to devel.
+  ## It restores the Linux package cache that build-check saved.
+  pkgdown:
+    needs: build-check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/devel'
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:devel
+    permissions:
+      contents: write
+
+    env:
+      R_REMOTES_NO_ERRORS_FROM_WARNINGS: true
+      NOT_CRAN: true
+      TZ: UTC
+
+    steps:
+      - name: Set R library home
         run: |
-          covr::codecov()
+          mkdir /__w/_temp/Library
+          echo ".libPaths('/__w/_temp/Library')" > ~/.Rprofile
+
+      - name: Mark the checkout as safe for git
+        run: git config --global --add safe.directory /__w/plyranges/plyranges
+
+      ## Keep the credentials: pkgdown::deploy_to_branch() pushes with them.
+      ## This job uploads no artifacts, so they cannot leak that way.
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1 # zizmor: ignore[artipacked]
+
+      - name: Query dependencies
+        run: |
+          install.packages("remotes")
+          saveRDS(remotes::dev_package_deps(dependencies = TRUE), ".github/depends.Rds", version = 2)
+        shell: Rscript {0}
+
+      - name: Record R version for cache key
+        id: rver
+        run: |
+          cat(sprintf("v=%s\n", as.character(getRversion()[, 1:2])), file = Sys.getenv("GITHUB_OUTPUT"), append = TRUE)
+        shell: Rscript {0}
+
+      - name: Restore R packages
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: /__w/_temp/Library
+          key: ${{ env.cache-version }}-Linux-biocversion-devel-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
+          restore-keys: ${{ env.cache-version }}-Linux-biocversion-devel-r-${{ steps.rver.outputs.v }}-
+
+      - name: Install dependencies and pkgdown
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          remotes::install_cran("BiocManager")
+          BiocManager::install(version = "devel", ask = FALSE, update = FALSE)
+          remotes::install_local(dependencies = TRUE, repos = BiocManager::repositories(), build_vignettes = FALSE, upgrade = TRUE)
+          remotes::install_cran("pkgdown")
         shell: Rscript {0}
 
       - name: Install package
-        if: github.ref == 'refs/heads/devel' && env.run_pkgdown == 'true' && runner.os == 'Linux'
         run: R CMD INSTALL .
 
+      ## pkgdown::deploy_to_branch() must have run once locally before this
+      ## works. That creates the gh-pages branch with history pkgdown knows.
       - name: Deploy package
-        if: github.ref == 'refs/heads/devel' && env.run_pkgdown == 'true' && runner.os == 'Linux'
         run: |
           git config --local user.email "actions@github.com"
           git config --local user.name "GitHub Actions"
           Rscript -e "pkgdown::deploy_to_branch(new_process = FALSE)"
         shell: bash {0}
-        ## Note that you need to run pkgdown::deploy_to_branch(new_process = FALSE)
-        ## at least one locally before this will work. This creates the gh-pages
-        ## branch (erasing anything you haven't version controlled!) and
-        ## makes the git history recognizable by pkgdown.
-
-      - name: Upload check results
-        if: failure()
-        uses: actions/upload-artifact@master
-        with:
-          name: ${{ runner.os }}-biocversion-RELEASE_3_18-r-4.3-results
-          path: check
-
-      - uses: docker/build-push-action@v1
-        if: "!contains(github.event.head_commit.message, '/nodocker') && env.run_docker == 'true' && runner.os == 'Linux' "
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
-          repository: tidyomics/plyranges
-          tag_with_ref: true
-          tag_with_sha: true
-          tags: latest
