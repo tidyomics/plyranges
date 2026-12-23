@@ -7,7 +7,7 @@ workflows:
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
-        - 'r-lib/actions@v2.14.0'
+        - 'r-lib/actions@v2.14.1'
     '.github/workflows/format-check.yaml':
         - 'actions/checkout@v7.0.1'
         - 'posit-dev/setup-air@v1.0.3'
@@ -40,8 +40,8 @@ dependencies:
         commit: 'sha1-482cb5912394878ab5a63b75db0f9d19cc6df5ba'
         owner_id: 107264312
         repo_id: 971438997
-    'r-lib/actions@v2.14.0':
-        ref: 'v2.14.0'
-        commit: 'sha1-f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05'
+    'r-lib/actions@v2.14.1':
+        ref: 'v2.14.1'
+        commit: 'sha1-1e03434f9fdf4224c0fdecbfa86c12cc9505979a'
         owner_id: 22618716
         repo_id: 214215524
