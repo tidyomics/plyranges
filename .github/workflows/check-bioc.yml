@@ -44,9 +44,14 @@ env:
 jobs:
   ## Pick the Bioconductor version from the target branch. For a PR this is
   ## the base branch, for a push it is the pushed branch. RELEASE_3_24 maps to
-  ## Bioconductor 3.24, the RELEASE_3_24 docker image and R release; anything
-  ## else is Bioconductor devel on R devel. BiocManager resolves "devel" to the
-  ## current devel version, so this never needs bumping at release time.
+  ## Bioconductor 3.24 and the RELEASE_3_24 docker image; anything else is
+  ## Bioconductor devel and the devel image. BiocManager resolves "devel" to
+  ## the current devel version, so this never needs bumping at release time.
+  ##
+  ## The R version for macOS and Windows comes from the r_ver_for_bioc_ver map
+  ## in https://bioconductor.org/config.yaml, as in biocthis. Bioconductor
+  ## devel runs on R-devel from October to April and on the R release from
+  ## April to October, so a fixed "devel" would be wrong half the year.
   define-matrix:
     runs-on: ubuntu-latest
     outputs:
@@ -54,16 +59,34 @@ jobs:
     steps:
       - id: set
         run: |
+          set -euo pipefail
+          bioc_config=$(curl -fsSL https://bioconductor.org/config.yaml)
+          ## Print the R x.y that config.yaml maps a Bioconductor x.y to.
+          r_for_bioc() {
+            sed -n '/^r_ver_for_bioc_ver:/,/^[^ ]/p' <<< "$bioc_config" |
+              sed -nE "s/^ +\"$1\": *\"([0-9]+\.[0-9]+)\".*/\1/p"
+          }
           branch="${GITHUB_BASE_REF:-$GITHUB_REF_NAME}"
           if [[ "$branch" =~ ^RELEASE_([0-9]+)_([0-9]+)$ ]]; then
             bioc="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
-            r="release"
+            r=$(r_for_bioc "$bioc")
             image="bioconductor/bioconductor_docker:$branch"
           else
             bioc="devel"
-            r="devel"
+            devel=$(sed -nE 's/^devel_version: *"([0-9.]+)".*/\1/p' <<< "$bioc_config")
+            r_release=$(sed -nE 's/^r_version_associated_with_release: *"([0-9]+\.[0-9]+).*/\1/p' <<< "$bioc_config")
+            r=$(r_for_bioc "$devel")
+            ## setup-r cannot install an unreleased R x.y by number.
+            if [[ -n "$r" && "$r" != "$r_release" ]]; then
+              r="devel"
+            fi
             image="bioconductor/bioconductor_docker:devel"
           fi
+          if [[ -z "$r" ]]; then
+            echo "::error::No R version for Bioconductor $bioc in config.yaml"
+            exit 1
+          fi
+          echo "Bioconductor $bioc, R $r, image $image"
           config=$(jq -cn --arg bioc "$bioc" --arg r "$r" --arg image "$image" '[
             {os: "ubuntu-latest",  r: $r, bioc: $bioc, cont: $image},
             {os: "macos-latest",   r: $r, bioc: $bioc, cont: null},
@@ -156,7 +179,7 @@ jobs:
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
-          sysreqs=$(Rscript -e 'cat("apt-get update -y && apt-get install -y", paste(gsub("apt-get install -y ", "", remotes::system_requirements("ubuntu", "20.04")), collapse = " "))')
+          sysreqs=$(Rscript -e 'cat("apt-get update -y && apt-get install -y", paste(gsub("apt-get install -y ", "", remotes::system_requirements("ubuntu", "24.04")), collapse = " "))')
           echo $sysreqs
           sudo -s eval "$sysreqs"
 
