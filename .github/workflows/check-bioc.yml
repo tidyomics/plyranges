@@ -200,6 +200,32 @@ jobs:
           BiocManager::install(version = Sys.getenv("BIOC_VERSION"), ask = FALSE, update = FALSE)
         shell: Rscript {0}
 
+      ## TEMPORARY: HelloRanges installs on the Bioconductor devel builders,
+      ## but its vignette fails to build, so Bioconductor 3.25 has no
+      ## HelloRanges package
+      ## (https://bioconductor.org/checkResults/devel/bioc-LATEST/HelloRanges/).
+      ## The tests read its unitTests data, so R CMD check needs it. Until it is
+      ## back, install it from Bioconductor git at a pinned commit, without
+      ## vignettes. The step does nothing when the repositories have
+      ## HelloRanges, so it is safe to leave in; remove it once they do.
+      - name: Install HelloRanges from source if Bioconductor lacks it
+        env:
+          HELLORANGES_REF: 6ab38e6f89ba5359893d953c7ce23f97b8e7585c
+        run: |
+          repos <- BiocManager::repositories()
+          if (!"HelloRanges" %in% rownames(available.packages(repos = repos))) {
+              message("HelloRanges is not in the repositories; installing from git")
+              remotes::install_git(
+                  "https://git.bioconductor.org/packages/HelloRanges",
+                  ref = Sys.getenv("HELLORANGES_REF"),
+                  dependencies = NA,
+                  repos = repos,
+                  build_vignettes = FALSE,
+                  upgrade = "never"
+              )
+          }
+        shell: Rscript {0}
+
       ## Install the dependencies in two passes, to work around the issues at
       ## https://stat.ethz.ch/pipermail/bioc-release/2020-April/016675.html
       ## https://github.com/r-lib/remotes/issues/296
