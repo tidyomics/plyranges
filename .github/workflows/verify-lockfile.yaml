@@ -1,0 +1,26 @@
+# Fail when .github/workflows/actions.lock is out of sync with the workflows,
+# or a locked commit no longer verifies upstream.
+# https://github.com/github/gh-actions-lock
+#
+# The Bioconductor container images are not locked (the lockfile covers
+# actions only), so --verify reports a warning for them. That is expected:
+# devel must track the current Bioconductor devel image.
+
+name: verify-lockfile
+
+on:
+  pull_request:
+  push:
+    branches: [devel, 'RELEASE_*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/gh-actions-lock@verify/v0.5.1

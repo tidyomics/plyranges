@@ -1,0 +1,12 @@
+# Keep the actions in .github/workflows up to date. Dependabot bumps the
+# tags; the verify-lockfile workflow fails a PR whose actions.lock is stale.
+# If that happens, run `gh actions-lock` on the PR branch and push.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
