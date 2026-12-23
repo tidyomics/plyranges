@@ -176,10 +176,13 @@ jobs:
           key: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-${{ hashFiles('.github/depends.Rds') }}
           restore-keys: ${{ env.cache-version }}-${{ runner.os }}-biocversion-${{ matrix.config.bioc }}-r-${{ steps.rver.outputs.v }}-
 
+      ## The devel image runs Ubuntu 26.04, but remotes::system_requirements()
+      ## accepts Ubuntu versions up to 22.04 only. The apt package names are the
+      ## same, and the image already has most Bioconductor system libraries.
       - name: Install Linux system dependencies
         if: runner.os == 'Linux'
         run: |
-          sysreqs=$(Rscript -e 'cat("apt-get update -y && apt-get install -y", paste(gsub("apt-get install -y ", "", remotes::system_requirements("ubuntu", "24.04")), collapse = " "))')
+          sysreqs=$(Rscript -e 'cat("apt-get update -y && apt-get install -y", paste(gsub("apt-get install -y ", "", remotes::system_requirements("ubuntu", "22.04")), collapse = " "))')
           echo $sysreqs
           sudo -s eval "$sysreqs"
 
